@@ -1,0 +1,58 @@
+# ============ Arb bot configuration ============
+
+# Execution mode. NEVER set live=true until you've watched dry-run
+# output for days and trust the pair mappings.
+execution:
+  live: false            # false = log/alert/record only, no orders placed
+  # Tiered arb sizing (your rule):
+  edge_tier_cents: 3     # threshold in cents of edge per $1 pair
+  stake_small_edge: 3    # $ staked per arb when edge < 3c
+  stake_large_edge: 2    # $ staked per arb when edge >= 3c
+  max_open_usd: 500      # stop opening new positions past this total exposure
+  slippage_buffer: 0.005 # extra edge required to cover slippage (0.5c/share)
+
+detection:
+  min_edge: 0.01         # min arb profit per $1 pair AFTER fees (1%)
+  poll_seconds: 2        # fast polling; books fetched concurrently
+
+# Positive-EV single-sided bets (directional — NOT risk-free)
+ev:
+  enabled: true
+  min_prob: 0.75         # only bets >= 75% likely to cash out (consensus fair value)
+  min_ev: 0.02           # min expected value per contract after fees
+  stake_usd: 2           # $2 per EV bet
+
+ledger:
+  csv: trades.csv        # every bet/transaction appended here
+  # export spreadsheet anytime: dashboard "Download trades.xlsx" button,
+  # or: python -c "from arb_bot.ledger import Ledger; Ledger().export_xlsx()"
+
+web:
+  port: 8080
+  snapshot: snapshot.json
+
+# Fuzzy matcher (candidate discovery only — candidates are never traded)
+matcher:
+  enabled: true
+  similarity_threshold: 87   # 0-100, rapidfuzz token_set_ratio
+  refresh_minutes: 60
+  candidates_file: candidates.yaml
+
+alerts:
+  # Set one or both. Leave empty to log to console only.
+  telegram_bot_token: ""     # from @BotFather
+  telegram_chat_id: ""
+  discord_webhook_url: ""
+  min_seconds_between_alerts: 60   # per pair, avoid spam
+
+# ============ Confirmed tradeable pairs ============
+# ONLY pairs listed here are ever traded. Review resolution criteria,
+# resolution SOURCE, and expiry on BOTH platforms before adding.
+# poly_*: from https://gamma-api.polymarket.com/markets?slug=<slug>
+#   (clobTokenIds -> [yes_token, no_token])
+# kalshi_ticker: the market ticker, e.g. KXPRES-28-DEM
+pairs:
+  # - name: "Example: Fed cuts rates at March meeting"
+  #   poly_yes_token: "1234567890..."
+  #   poly_no_token:  "0987654321..."
+  #   kalshi_ticker:  "KXFEDDECISION-26MAR-C"

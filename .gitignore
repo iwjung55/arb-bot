@@ -1,0 +1,8 @@
+trades.csv
+trades.xlsx
+snapshot.json
+candidates.yaml
+*.pem
+__pycache__/
+venv/
+.env
