@@ -43,12 +43,13 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
  .muted{color:#64748b;font-size:12px}
 </style></head><body>
 <header>Prediction Market <span>Arb Dashboard</span>
- <a class="btn" href="/export">Download trades.xlsx</a></header>
+ <a class="btn" href="/export">Download trades.xlsx</a>
+ <a class="btn" href="#" id="notif-btn" style="background:#4ade80">Enable notifications</a></header>
 <div class="wrap">
  <div class="cards" id="cards"></div>
  <h2>Live opportunities (last scan <span id="scan-ts" class="muted"></span>)</h2>
  <table id="opps"><thead><tr><th>Pair</th><th>Type</th><th>Detail</th>
-  <th>Prices</th><th>Diff</th><th>Edge</th><th>Win prob</th></tr></thead><tbody></tbody></table>
+  <th>Prices</th><th>Diff</th><th>Edge</th><th>Win prob</th><th>Trade</th></tr></thead><tbody></tbody></table>
  <h2>Expected cumulative gain</h2><div class="chartbox"><canvas id="chart"></canvas></div>
  <h2>All bets &amp; transactions</h2>
  <table id="trades"><thead><tr><th>Time</th><th>Type</th><th>Pair</th><th>Detail</th>
@@ -57,6 +58,33 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
 </div>
 <script>
 let chart;
+const seen = new Set();
+
+document.getElementById('notif-btn').onclick = async (e) => {
+ e.preventDefault();
+ const p = await Notification.requestPermission();
+ e.target.textContent = p === 'granted' ? 'Notifications on' : 'Notifications blocked';
+};
+if ('Notification' in window && Notification.permission === 'granted')
+ document.getElementById('notif-btn').textContent = 'Notifications on';
+
+function notify(o){
+ const key = o.pair + '|' + o.type + '|' + o.detail;
+ if (seen.has(key)) return;
+ seen.add(key);
+ setTimeout(() => seen.delete(key), 15*60*1000);  // re-notify after 15 min
+ if ('Notification' in window && Notification.permission === 'granted')
+  new Notification(`${o.type === 'arbitrage' ? 'ARB' : '+EV'}: ${o.pair}`,
+   {body: `${o.detail} | ${o.prices} | edge ${o.edge_pct}% | win ${o.win_prob_pct}%`});
+}
+
+function links(o){
+ const a = [];
+ if (o.poly_url) a.push(`<a href="${o.poly_url}" target="_blank" style="color:#38bdf8">Poly</a>`);
+ if (o.kalshi_url) a.push(`<a href="${o.kalshi_url}" target="_blank" style="color:#38bdf8">Kalshi</a>`);
+ return a.join(' · ') || '—';
+}
+
 async function refresh(){
  const d = await (await fetch('/api/data')).json();
  const s = d.summary;
@@ -67,11 +95,13 @@ async function refresh(){
  ].map(([l,v])=>`<div class="card"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 
  document.getElementById('scan-ts').textContent = d.snapshot.timestamp || 'n/a';
- document.querySelector('#opps tbody').innerHTML = (d.snapshot.opportunities||[]).map(o=>
+ const opps = d.snapshot.opportunities||[];
+ opps.forEach(notify);
+ document.querySelector('#opps tbody').innerHTML = opps.map(o=>
   `<tr><td>${o.pair}</td><td><span class="tag ${o.type=='arbitrage'?'arb':'ev'}">${o.type}</span></td>
    <td>${o.detail}</td><td>${o.prices}</td><td>${o.difference}</td>
-   <td class="pos">${o.edge_pct}%</td><td>${o.win_prob_pct}%</td></tr>`
- ).join('') || '<tr><td colspan="7" class="muted">none right now</td></tr>';
+   <td class="pos">${o.edge_pct}%</td><td>${o.win_prob_pct}%</td><td>${links(o)}</td></tr>`
+ ).join('') || '<tr><td colspan="8" class="muted">none right now</td></tr>';
 
  const rows = d.trades;
  document.querySelector('#trades tbody').innerHTML = rows.slice().reverse().map(r=>

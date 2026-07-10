@@ -3,7 +3,7 @@
 # Execution mode. NEVER set live=true until you've watched dry-run
 # output for days and trust the pair mappings.
 execution:
-  live: false            # false = log/alert/record only, no orders placed
+  live: false            # false = monitor/alert/record only, no orders placed
   # Tiered arb sizing (your rule):
   edge_tier_cents: 3     # threshold in cents of edge per $1 pair
   stake_small_edge: 3    # $ staked per arb when edge < 3c
@@ -39,7 +39,17 @@ matcher:
   candidates_file: candidates.yaml
 
 alerts:
-  # Set one or both. Leave empty to log to console only.
+  # Email: create a Gmail app password (Google Account -> Security ->
+  # 2-Step Verification -> App passwords), then before running:
+  #   export ALERT_SMTP_PASSWORD=<app password>
+  email:
+    enabled: true
+    smtp_host: smtp.gmail.com
+    smtp_port: 587
+    smtp_user: isaacjung0702@gmail.com   # sender (your gmail)
+    to_addr: isaacjung0702@gmail.com     # where alerts go
+    password_env: ALERT_SMTP_PASSWORD
+  # Optional extras. Leave empty to skip.
   telegram_bot_token: ""     # from @BotFather
   telegram_chat_id: ""
   discord_webhook_url: ""

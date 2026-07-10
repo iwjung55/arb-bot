@@ -60,6 +60,17 @@ def fetch_pair(poly: PolymarketData, kalshi: KalshiData, p: dict):
     return p, pb, kb
 
 
+def pair_links(p: dict) -> dict:
+    """Optional quick-trade links. Add poly_slug / kalshi_url to a pair in
+    config.yaml to get clickable links in alerts and on the dashboard."""
+    poly_url = (p.get("poly_url") or
+                (f"https://polymarket.com/market/{p['poly_slug']}"
+                 if p.get("poly_slug") else ""))
+    kalshi_url = (p.get("kalshi_url") or
+                  f"https://kalshi.com/markets/{p['kalshi_ticker'].split('-')[0].lower()}")
+    return {"poly_url": poly_url, "kalshi_url": kalshi_url}
+
+
 def write_snapshot(path: str, opps: list[dict]) -> None:
     with open(path, "w") as f:
         json.dump({"timestamp": dt.datetime.now(dt.timezone.utc)
@@ -117,10 +128,13 @@ def main() -> None:
                     log.exception("Fetch failed for a pair")
                     continue
 
+                lk = pair_links(p)
+                link_txt = "  ".join(v for v in lk.values() if v)
                 for opp in find_opportunities(p["name"], pb, kb,
                                               float(det["min_edge"]), slip):
                     alerter.send(f'{p["name"]}|{opp.direction}',
-                                 f"ARB: {opp.describe()}")
+                                 f"ARB: {opp.describe()}\n{link_txt}",
+                                 subject=f"ARB {opp.edge*100:.1f}%: {opp.pair_name}")
                     executor.execute(opp)
                     snap.append({
                         "pair": opp.pair_name, "type": "arbitrage",
@@ -128,7 +142,7 @@ def main() -> None:
                         "prices": f"{opp.poly_price:.3f} + {opp.kalshi_price:.2f}",
                         "difference": f"{1 - opp.cost_per_pair:+.3f}",
                         "edge_pct": round(opp.edge * 100, 2),
-                        "win_prob_pct": 100})
+                        "win_prob_pct": 100, **lk})
 
                 if evc.get("enabled", True):
                     for bet in find_ev_bets(
@@ -137,7 +151,8 @@ def main() -> None:
                             float(evc.get("min_ev", 0.02)),
                             float(evc.get("stake_usd", 2))):
                         alerter.send(f'{p["name"]}|ev|{bet.platform}|{bet.side}',
-                                     f"+EV: {bet.describe()}")
+                                     f"+EV: {bet.describe()}\n{link_txt}",
+                                     subject=f"+EV bet: {bet.pair_name}")
                         executor.execute_ev(bet)
                         snap.append({
                             "pair": bet.pair_name, "type": "ev_bet",
@@ -145,7 +160,7 @@ def main() -> None:
                             "prices": f"{bet.price:.3f} vs fair {bet.fair_prob:.2f}",
                             "difference": f"{bet.difference:+.3f}",
                             "edge_pct": round(bet.ev_per_contract * 100, 2),
-                            "win_prob_pct": round(bet.fair_prob * 100, 1)})
+                            "win_prob_pct": round(bet.fair_prob * 100, 1), **lk})
 
             try:
                 write_snapshot(snapshot_path, snap)
