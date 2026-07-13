@@ -7,25 +7,25 @@ for contrast/CVD on the light surface.
 
 STYLE = """<style>
  :root{
-  --ink:#0e2038; --ink2:#3f5b82; --ink3:#7189ab;
-  --accent:#2f7fe8; --accent-soft:rgba(47,127,232,.10);
-  --pos:#0b9e6d; --neg:#d5484f; --warn:#a8781f;
-  --glass:rgba(255,255,255,.52); --glass-2:rgba(255,255,255,.68);
-  --brd:rgba(100,150,225,.38); --brd-soft:rgba(100,150,225,.24);
+  --ink:#0c1c34; --ink2:#33507c; --ink3:#5c77a3;
+  --accent:#2f7fe8; --accent-soft:rgba(47,127,232,.12);
+  --pos:#0b8f63; --neg:#c94550; --warn:#996e1a;
+  --glass:rgba(255,255,255,.44); --glass-2:rgba(255,255,255,.60);
+  --brd:rgba(70,115,190,.42); --brd-soft:rgba(70,115,190,.26);
  }
  *{box-sizing:border-box}
  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:var(--ink);
-  background:linear-gradient(160deg,#edf3fd 0%,#d8e6f9 45%,#c9dcf6 100%);
+  background:linear-gradient(160deg,#dce7f8 0%,#b7cdf0 45%,#9cb9e8 100%);
   min-height:100vh;-webkit-font-smoothing:antialiased}
- .blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.5;z-index:-1;pointer-events:none}
- .b1{width:520px;height:520px;background:#a9cdfa;top:-160px;right:-120px}
- .b2{width:420px;height:420px;background:#c3dcfd;bottom:-140px;left:-100px}
+ .blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.55;z-index:-1;pointer-events:none}
+ .b1{width:520px;height:520px;background:#7fa6e6;top:-160px;right:-120px}
+ .b2{width:420px;height:420px;background:#a9c6f4;bottom:-140px;left:-100px}
  .wrap{max-width:1120px;margin:0 auto;padding:0 24px 72px}
  /* nav */
  nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:20px 0 30px;
   background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);
   border:1px solid var(--brd);border-radius:18px;padding:12px 20px;
-  box-shadow:0 8px 32px rgba(45,100,190,.12)}
+  box-shadow:0 8px 32px rgba(30,75,155,.18)}
  .brand{font-size:17px;font-weight:750;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
  .brand em{font-style:normal;color:var(--accent)}
  .brand small{font-size:11px;font-weight:550;color:var(--ink3);margin-left:8px;letter-spacing:0}
@@ -45,7 +45,7 @@ STYLE = """<style>
  /* panels + type */
  .panel{background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);
   border:1px solid var(--brd);border-radius:20px;
-  box-shadow:0 8px 32px rgba(45,100,190,.12)}
+  box-shadow:0 8px 32px rgba(30,75,155,.18)}
  h2{font-size:11.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;
     letter-spacing:.14em;margin:40px 0 14px}
  h2 small{text-transform:none;letter-spacing:0;font-weight:450;color:var(--ink3)}
@@ -59,9 +59,9 @@ STYLE = """<style>
   box-shadow:0 8px 24px rgba(47,127,232,.35)}
  a.cta:hover{background:#2569c4}
  a.cta.sub{background:var(--glass-2);color:var(--accent);border:1px solid var(--brd);box-shadow:none}
- .caution{font-size:12.5px;color:var(--warn);border:1px solid rgba(168,120,31,.30);
+ .caution{font-size:12.5px;color:var(--warn);border:1px solid rgba(153,110,26,.32);
   border-radius:14px;padding:10px 16px;margin:0 0 8px;line-height:1.55;
-  background:rgba(255,244,214,.45);backdrop-filter:blur(12px)}
+  background:rgba(255,244,214,.50);backdrop-filter:blur(12px)}
  footer{color:var(--ink3);font-size:12.5px;line-height:1.7;margin-top:56px;
   border-top:1px solid var(--brd-soft);padding-top:18px}
 </style>"""
@@ -527,13 +527,13 @@ async function refresh(){
    fill:true,tension:.35,spanGaps:true}]},
   options:{maintainAspectRatio:false,animation:false,
    parsing:{xAxisKey:'x',yAxisKey:'y'},interaction:{mode:'index',intersect:false},
-   scales:{x:{ticks:{color:'#7189ab',maxTicksLimit:10,font:{size:10}},grid:{display:false},
-    border:{color:'rgba(100,150,225,.38)'}},
-    y:{ticks:{color:'#7189ab',font:{size:10},callback:v=>v+'%'},
-     grid:{color:'rgba(100,150,225,.16)'},border:{display:false}}},
+   scales:{x:{ticks:{color:'#5c77a3',maxTicksLimit:10,font:{size:10}},grid:{display:false},
+    border:{color:'rgba(70,115,190,.42)'}},
+    y:{ticks:{color:'#5c77a3',font:{size:10},callback:v=>v+'%'},
+     grid:{color:'rgba(70,115,190,.18)'},border:{display:false}}},
    plugins:{legend:{display:false},
-    tooltip:{backgroundColor:'#ffffff',borderColor:'rgba(100,150,225,.5)',borderWidth:1,
-     titleColor:'#3f5b82',bodyColor:'#0e2038',padding:10,displayColors:false,
+    tooltip:{backgroundColor:'#ffffff',borderColor:'rgba(70,115,190,.5)',borderWidth:1,
+     titleColor:'#33507c',bodyColor:'#0c1c34',padding:10,displayColors:false,
      callbacks:{label:c=>'best edge '+c.parsed.y+'%'}}}}});}
  else{chart.data.datasets[0].data=pts;chart.update('none')}
 }
