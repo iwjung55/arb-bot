@@ -55,6 +55,8 @@ class PolymarketData:
                         "limit": 100, "offset": offset},
                 timeout=15,
             )
+            if r.status_code == 422:   # Gamma rejects offsets past ~2000
+                break
             r.raise_for_status()
             batch = r.json()
             if not batch:

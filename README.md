@@ -64,7 +64,7 @@ python -m arb_bot.main
 ```
 Test against Kalshi's demo environment first (`KalshiData(base=DEMO_BASE)`).
 
-## Hostable tracker website
+## ArbBot — hostable tracker website
 
 `arb_bot/server.py` is a separate, deployable web service: it auto-discovers
 equivalent markets on both platforms (fuzzy title match), polls both order

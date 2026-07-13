@@ -122,9 +122,11 @@ class Tracker:
         return f"{base}/{slug}" if slug else base
 
     @staticmethod
-    def _dates_compatible(c: dict, days: float = 14.0) -> bool:
-        """Reject matches whose close dates are far apart — same-title
-        markets about different dates are the classic false positive."""
+    def _dates_compatible(c: dict, days: float = 365.0) -> bool:
+        """Reject matches whose close dates are more than ~a year apart —
+        e.g. 'next PM' with a 2026 deadline vs an open-ended 2045 market.
+        The window is wide because close_time is when TRADING stops, which
+        can differ by months between platforms for the same event."""
         pe, kc = c.get("poly_end"), c.get("kalshi_close")
         if not pe or not kc:
             return True
@@ -138,8 +140,8 @@ class Tracker:
     def discover(self) -> None:
         self.status = "discovering markets"
         log.info("Discovery: fetching active markets on both platforms...")
-        poly_markets = self.poly.active_markets(1000)
-        kalshi_markets = self.kalshi.matchable_markets(4000)
+        poly_markets = self.poly.active_markets(2000)   # Gamma caps ~2000
+        kalshi_markets = self.kalshi.matchable_markets(8000)
         cands = find_candidates(poly_markets, kalshi_markets, SIMILARITY)
         by_slug = {m.get("slug"): m for m in poly_markets}
 
@@ -160,7 +162,7 @@ class Tracker:
             if title_conflict(c["poly_question"], c["kalshi_title"]):
                 continue
             series = c["kalshi_ticker"].split("-")[0]
-            if per_series.get(series, 0) >= 3:
+            if per_series.get(series, 0) >= 4:
                 continue
             per_series[series] = per_series.get(series, 0) + 1
             seen.add(c["kalshi_ticker"])
