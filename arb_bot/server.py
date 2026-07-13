@@ -275,7 +275,8 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
  :root{
   --bg:#070b14; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.14);
   --ink:#f2f5fa; --ink-2:#96a0b5; --ink-3:#5a6478;
-  --accent:#3987e5; --pos:#34d399; --neg:#f87171; --warn:#d9a23c;
+  --accent:#7ab8ff; --accent-deep:#4f97ee;
+  --pos:#34d399; --neg:#f87171; --warn:#d9a23c;
  }
  *{box-sizing:border-box}
  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;
@@ -284,9 +285,16 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:36px 0 8px}
  .brand{font-size:17px;font-weight:650;letter-spacing:-.01em}
  .brand em{font-style:normal;color:var(--accent)}
- .status{font-size:12px;color:var(--ink-3);margin-left:auto;display:flex;align-items:center;gap:7px}
- .dot{width:7px;height:7px;border-radius:99px;background:var(--pos)}
- .dot.err{background:var(--neg)}
+ .updated{font-size:12px;color:var(--ink-2);margin-left:auto;display:flex;align-items:center;
+  gap:8px;border:1px solid var(--line-2);border-radius:99px;padding:6px 14px;
+  font-variant-numeric:tabular-nums}
+ .updated b{color:var(--ink);font-weight:600}
+ .updated.stale{color:var(--warn);border-color:rgba(217,162,60,.4)}
+ @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+ .dot{width:7px;height:7px;border-radius:99px;background:var(--pos);
+      animation:pulse 2s ease-in-out infinite;flex:none}
+ .updated.stale .dot{background:var(--warn);animation:none}
+ .dot.err{background:var(--neg);animation:none}
  button.notif{background:none;border:1px solid var(--line-2);color:var(--ink-2);
   border-radius:99px;padding:5px 14px;font-size:12px;cursor:pointer;font-family:inherit}
  button.notif:hover{border-color:var(--accent);color:var(--ink)}
@@ -299,7 +307,7 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
  .top3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
  .op{border:1px solid var(--line);border-radius:14px;padding:20px 20px 16px;
      position:relative;background:transparent;display:flex;flex-direction:column;gap:8px}
- .op.first{border-color:rgba(57,135,229,.45)}
+ .op.first{border-color:rgba(122,184,255,.5)}
  .op .rank{position:absolute;top:14px;right:18px;font-size:26px;font-weight:700;
            color:var(--ink);opacity:.14}
  .op .edge{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}
@@ -307,7 +315,10 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
  .op .name{font-size:13.5px;line-height:1.45;color:var(--ink);min-height:38px}
  .op .meta{font-size:12px;color:var(--ink-2);line-height:1.7}
  .op .meta b{color:var(--ink);font-weight:600}
- .op .links{font-size:12px;margin-top:2px}
+ .btns{display:flex;gap:8px;margin-top:6px}
+ a.mbtn{flex:1;text-align:center;border:1px solid var(--line-2);border-radius:9px;
+  padding:7px 8px;font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}
+ a.mbtn:hover{border-color:var(--accent);background:rgba(122,184,255,.08);text-decoration:none}
  .empty{border:1px dashed var(--line);border-radius:14px;padding:22px;
         color:var(--ink-3);font-size:13px}
  /* stats strip */
@@ -338,8 +349,8 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
 </style></head><body><div class="wrap">
 <header>
  <div class="brand">poly <em>⇄</em> kalshi <span style="color:var(--ink-3);font-weight:400">/ inefficiency tracker</span></div>
- <div class="status"><span class="dot" id="dot"></span><span id="status">connecting…</span>
-  <span id="scan-ts"></span></div>
+ <div class="updated" id="updated"><span class="dot" id="dot"></span>
+  <span id="upd-text">connecting…</span></div>
  <button class="notif" id="notif-btn">notifications</button>
 </header>
 <div class="caution">Pairs are auto-matched by title similarity and <b>not verified</b> —
@@ -406,20 +417,40 @@ function topCard(r, i){
   <div class="name">${esc(r.pair)}</div>
   <div class="meta"><b>${esc(r.combo) || '–'}</b> · cost ${f(r.cost)}/$1<br>
    depth ${r.depth ?? '–'} · ${badge(r)}</div>
-  <div class="links">${links(r)}</div></div>`;
+  <div class="btns">
+   <a class="mbtn" href="${esc(r.poly_url)}" target="_blank">Polymarket ↗</a>
+   <a class="mbtn" href="${esc(r.kalshi_url)}" target="_blank">Kalshi ↗</a>
+  </div></div>`;
 }
+
+let lastScanMs = null, lastScanClock = '';
+function tick(){
+ const box = document.getElementById('updated');
+ const txt = document.getElementById('upd-text');
+ if (lastScanMs === null) return;
+ const s = Math.max(0, Math.round((Date.now() - lastScanMs) / 1000));
+ const stale = s > 30;
+ box.classList.toggle('stale', stale);
+ txt.innerHTML = stale
+  ? `stale — last update <b>${s}s ago</b> (${lastScanClock} UTC)`
+  : `live · updated <b>${s < 2 ? 'just now' : s + 's ago'}</b> · ${lastScanClock} UTC`;
+}
+setInterval(tick, 1000);
 
 async function refresh(){
  let d;
  try { d = await (await fetch('/api/state')).json(); }
  catch (e) {
-  document.getElementById('status').textContent = 'connection lost';
+  document.getElementById('upd-text').textContent = 'connection lost';
+  document.getElementById('updated').classList.add('stale');
   document.getElementById('dot').className = 'dot err'; return;
  }
- document.getElementById('status').textContent = d.status;
  document.getElementById('dot').className = d.status === 'ok' ? 'dot' : 'dot err';
- document.getElementById('scan-ts').textContent =
-  d.last_scan ? '· ' + d.last_scan.replace('T',' ').slice(11,19) + ' UTC' : '';
+ if (d.last_scan) {
+  lastScanMs = Date.parse(d.last_scan);
+  lastScanClock = d.last_scan.replace('T',' ').slice(11,19);
+ }
+ tick();
 
  const priced = d.rows.filter(r => r.edge !== null);
  document.getElementById('top3').innerHTML = priced.length
@@ -454,9 +485,9 @@ async function refresh(){
  const pts = d.edge_series.map(p=>({x:p.t, y:p.edge}));
  if(!chart){
   chart = new Chart(document.getElementById('chart'), {type:'line',
-   data:{datasets:[{label:'best edge', data:pts, borderColor:'#3987e5',
+   data:{datasets:[{label:'best edge', data:pts, borderColor:'#4f97ee',
     borderWidth:2, pointRadius:0, pointHitRadius:8,
-    backgroundColor:'rgba(57,135,229,.08)', fill:true, tension:.35, spanGaps:true}]},
+    backgroundColor:'rgba(79,151,238,.09)', fill:true, tension:.35, spanGaps:true}]},
    options:{maintainAspectRatio:false, animation:false,
     parsing:{xAxisKey:'x', yAxisKey:'y'},
     interaction:{mode:'index', intersect:false},
