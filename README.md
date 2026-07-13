@@ -64,6 +64,40 @@ python -m arb_bot.main
 ```
 Test against Kalshi's demo environment first (`KalshiData(base=DEMO_BASE)`).
 
+## Hostable tracker website
+
+`arb_bot/server.py` is a separate, deployable web service: it auto-discovers
+equivalent markets on both platforms (fuzzy title match), polls both order
+books, and shows live price gaps + post-fee arb edges with a history and
+chart. It is **tracker-only**: no keys, no orders, ever.
+
+Run it locally:
+```bash
+python -m arb_bot.server         # http://127.0.0.1:8080
+```
+
+Deploy it (pick one):
+
+- **Render** (easiest, free tier): push this repo to GitHub, then on
+  dashboard.render.com → *New → Blueprint* → select the repo. `render.yaml`
+  configures everything. Note: free instances sleep after ~15 min idle and
+  wake on the next visit (scanning pauses while asleep).
+- **Railway / Heroku**: the `Procfile` is picked up automatically.
+- **Docker** (Fly.io, a VPS, anything): `docker build -t arb-tracker . &&
+  docker run -p 8080:8080 arb-tracker`.
+
+Scanning is free — both platforms' market-data APIs are public, no key or
+credits. Each scan is only 2-3 HTTP requests total (batched books/quotes),
+so the 5-second default poll stays well inside rate limits.
+
+Tune with env vars: `ARB_POLL_SECONDS` (5), `ARB_TOP_N` pairs tracked (20),
+`ARB_SIMILARITY` match threshold (85), `ARB_MIN_EDGE` (0.005),
+`ARB_DISCOVERY_MINUTES` (30). Verified pairs in `config.yaml` → `pairs` are
+always tracked too and shown with a “verified” badge.
+
+Auto-matched pairs are **candidates, not verified equivalents** — the site
+banner says so. Two similarly-titled markets can resolve differently.
+
 ## Pushing to GitHub
 
 The repo is already initialized and committed. Create an empty repo on

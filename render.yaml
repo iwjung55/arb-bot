@@ -1,0 +1,20 @@
+# One-click deploy on Render: push this repo to GitHub, then
+# dashboard.render.com -> New -> Blueprint -> pick the repo.
+services:
+  - type: web
+    name: poly-kalshi-tracker
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 1 --threads 8 -b 0.0.0.0:$PORT arb_bot.server:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      # Tune the tracker (all optional):
+      - key: ARB_POLL_SECONDS
+        value: "5"
+      - key: ARB_TOP_N
+        value: "20"
+      - key: ARB_SIMILARITY
+        value: "90"

@@ -28,7 +28,9 @@ def find_candidates(poly_markets: list[dict], kalshi_markets: list[dict],
             continue
         best_score, best_m = 0, None
         for kt, km in kalshi_titles:
-            score = fuzz.token_set_ratio(q, kt)
+            # token_sort (not token_set): subset titles like "X wins" vs
+            # "X qualifies for the runoff" must not score as equivalents.
+            score = fuzz.token_sort_ratio(q, kt)
             if score > best_score:
                 best_score, best_m = score, km
         if best_m is not None and best_score >= threshold:

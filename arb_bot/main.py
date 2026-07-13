@@ -47,7 +47,7 @@ def refresh_candidates(cfg: dict, poly: PolymarketData, kalshi: KalshiData):
         return
     log.info("Refreshing candidate pairs (fuzzy match)...")
     try:
-        cands = find_candidates(poly.active_markets(), kalshi.active_markets(),
+        cands = find_candidates(poly.active_markets(), kalshi.matchable_markets(),
                                 int(m.get("similarity_threshold", 87)))
         write_candidates(cands, m.get("candidates_file", "candidates.yaml"))
     except Exception:
