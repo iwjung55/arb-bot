@@ -1,20 +1,21 @@
 """Hostable tracker website: one process, no trading, no keys.
 
 Auto-discovers equivalent Polymarket/Kalshi markets with the fuzzy
-matcher, polls both order books, and serves a live dashboard of pricing
-inefficiencies (cross-platform price gaps and post-fee arb edges).
+matcher, polls both order books (batched: ~3 requests per scan), and
+serves a home page + live dashboard of pricing inefficiencies.
 
 Run locally:   python -m arb_bot.server            # http://127.0.0.1:8080
 Run hosted:    gunicorn -w 1 --threads 8 -b 0.0.0.0:$PORT arb_bot.server:app
 
 All tunables are env vars (defaults in parentheses):
-  ARB_POLL_SECONDS (15)       book poll interval
+  ARB_POLL_SECONDS (5)        book poll interval
   ARB_DISCOVERY_MINUTES (30)  how often to re-run market discovery
   ARB_TOP_N (20)              max auto-matched pairs to track
-  ARB_SIMILARITY (90)         min fuzzy-match score, 0-100
-  ARB_MIN_EDGE (0.005)        edge threshold to log an inefficiency
+  ARB_SIMILARITY (85)         min fuzzy-match score, 0-100
+  ARB_MIN_EDGE (0.005)        edge threshold to log an opportunity
   ARB_SLIPPAGE_BUFFER (0.005) extra cost assumed per pair
   ARB_CONFIG (config.yaml)    optional; confirmed `pairs` are tracked too
+  DISCORD_WEBHOOK_URL         optional; ping Discord when a new arb appears
 """
 from __future__ import annotations
 
@@ -25,11 +26,13 @@ import threading
 import time
 from collections import deque
 
+import requests
 import yaml
 from flask import Flask, jsonify
 
 from .kalshi import KalshiData, taker_fee
-from .matcher import find_candidates
+from .matcher import find_candidates, title_conflict
+from .pages import DASHBOARD, HOME
 from .polymarket import PolymarketData
 
 logging.basicConfig(
@@ -39,16 +42,23 @@ log = logging.getLogger("arb_tracker")
 
 POLL_SECONDS = float(os.environ.get("ARB_POLL_SECONDS", 5))
 DISCOVERY_MINUTES = float(os.environ.get("ARB_DISCOVERY_MINUTES", 30))
-TOP_N = int(os.environ.get("ARB_TOP_N", 20))
-SIMILARITY = int(os.environ.get("ARB_SIMILARITY", 85))
+TOP_N = int(os.environ.get("ARB_TOP_N", 40))
+SIMILARITY = int(os.environ.get("ARB_SIMILARITY", 80))
 MIN_EDGE = float(os.environ.get("ARB_MIN_EDGE", 0.005))
 SLIPPAGE = float(os.environ.get("ARB_SLIPPAGE_BUFFER", 0.005))
 CONFIG_PATH = os.environ.get("ARB_CONFIG", "config.yaml")
 HISTORY_MAX = int(os.environ.get("ARB_HISTORY_MAX", 300))
+DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
+EPISODE_GAP = 300  # secs an edge may vanish before its episode is closed
 
 
 def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def _slugify(title: str) -> str:
+    return "-".join("".join(c if c.isalnum() or c == " " else " "
+                            for c in title.lower()).split())
 
 
 def _confirmed_pairs() -> list[dict]:
@@ -65,11 +75,12 @@ def _confirmed_pairs() -> list[dict]:
             "poly_yes_token": p["poly_yes_token"],
             "poly_no_token": p["poly_no_token"],
             "kalshi_ticker": p["kalshi_ticker"],
+            "kalshi_title": p.get("kalshi_title"),
+            "poly_end": None, "kalshi_close": None,
             "poly_url": p.get("poly_url") or (
                 f"https://polymarket.com/market/{p['poly_slug']}"
                 if p.get("poly_slug") else ""),
-            "kalshi_url": p.get("kalshi_url") or
-                f"https://kalshi.com/markets/{p['kalshi_ticker'].split('-')[0].lower()}",
+            "kalshi_url": p.get("kalshi_url") or "",
         })
     return out
 
@@ -91,9 +102,24 @@ class Tracker:
         self.last_discovery = 0.0
         self.discovery_at = ""
         self.status = "starting"
-        self._last_logged: dict[str, float] = {}
+        self._episodes: dict[str, dict] = {}   # opp key -> live history entry
+        self._series_slugs: dict[str, str] = {}
 
     # ---------- discovery ----------
+
+    def _kalshi_url(self, ticker: str) -> str:
+        """Exact market page: /markets/<series>/<slug-of-series-title>.
+        Falls back to the series page if the title lookup fails."""
+        series = ticker.split("-")[0]
+        if series not in self._series_slugs:
+            try:
+                title = self.kalshi.series_title(series)
+            except Exception:
+                title = None
+            self._series_slugs[series] = _slugify(title) if title else ""
+        base = f"https://kalshi.com/markets/{series.lower()}"
+        slug = self._series_slugs[series]
+        return f"{base}/{slug}" if slug else base
 
     @staticmethod
     def _dates_compatible(c: dict, days: float = 14.0) -> bool:
@@ -112,13 +138,14 @@ class Tracker:
     def discover(self) -> None:
         self.status = "discovering markets"
         log.info("Discovery: fetching active markets on both platforms...")
-        poly_markets = self.poly.active_markets(500)
-        kalshi_markets = self.kalshi.matchable_markets(2000)
+        poly_markets = self.poly.active_markets(1000)
+        kalshi_markets = self.kalshi.matchable_markets(4000)
         cands = find_candidates(poly_markets, kalshi_markets, SIMILARITY)
         by_slug = {m.get("slug"): m for m in poly_markets}
 
         n_confirmed = len(_confirmed_pairs())
         pairs, seen = _confirmed_pairs(), set()
+        per_series: dict[str, int] = {}   # keep variety: cap pairs per series
         for p in pairs:
             seen.add(p["kalshi_ticker"])
         for c in cands:
@@ -130,17 +157,28 @@ class Tracker:
                 continue
             if not self._dates_compatible(c):
                 continue
+            if title_conflict(c["poly_question"], c["kalshi_title"]):
+                continue
+            series = c["kalshi_ticker"].split("-")[0]
+            if per_series.get(series, 0) >= 3:
+                continue
+            per_series[series] = per_series.get(series, 0) + 1
             seen.add(c["kalshi_ticker"])
             seen.add(c["poly_slug"])
             pairs.append({
                 "name": c["poly_question"], "verified": False,
                 "similarity": c["similarity"],
+                "kalshi_title": c.get("kalshi_title"),
+                "poly_end": c.get("poly_end"),
+                "kalshi_close": c.get("kalshi_close"),
                 "poly_yes_token": toks[0], "poly_no_token": toks[1],
                 "kalshi_ticker": c["kalshi_ticker"],
                 "poly_url": f"https://polymarket.com/market/{c['poly_slug']}",
-                "kalshi_url": "https://kalshi.com/markets/"
-                              f"{c['kalshi_ticker'].split('-')[0].lower()}",
+                "kalshi_url": "",
             })
+        for p in pairs:
+            if not p["kalshi_url"]:
+                p["kalshi_url"] = self._kalshi_url(p["kalshi_ticker"])
         with self._lock:
             self.pairs = pairs
             self.last_discovery = time.time()
@@ -161,32 +199,102 @@ class Tracker:
         combos = []
         if py and kn:
             fee = taker_fee(kn[0], 1)
-            combos.append(("Poly YES + Kalshi NO",
-                           py.price + kn[0] + fee + SLIPPAGE, fee,
-                           int(py.size)))
+            combos.append({
+                "name": "Poly YES + Kalshi NO",
+                "cost": py.price + kn[0] + fee + SLIPPAGE,
+                "fee": fee, "depth": int(py.size),
+                "legs": [
+                    {"platform": "Polymarket", "side": "YES",
+                     "price": round(py.price, 3), "url": p["poly_url"]},
+                    {"platform": "Kalshi", "side": "NO",
+                     "price": round(kn[0], 3), "url": p["kalshi_url"]},
+                ]})
         if pn and ky:
             fee = taker_fee(ky[0], 1)
-            combos.append(("Kalshi YES + Poly NO",
-                           pn.price + ky[0] + fee + SLIPPAGE, fee,
-                           int(pn.size)))
-        best = min(combos, key=lambda c: c[1]) if combos else None
+            combos.append({
+                "name": "Kalshi YES + Poly NO",
+                "cost": pn.price + ky[0] + fee + SLIPPAGE,
+                "fee": fee, "depth": int(pn.size),
+                "legs": [
+                    {"platform": "Kalshi", "side": "YES",
+                     "price": round(ky[0], 3), "url": p["kalshi_url"]},
+                    {"platform": "Polymarket", "side": "NO",
+                     "price": round(pn.price, 3), "url": p["poly_url"]},
+                ]})
+        best = min(combos, key=lambda c: c["cost"]) if combos else None
 
         yes_gap = (py.price - ky[0]) if (py and ky) else None
+        closes = min((c for c in (p.get("poly_end"), p.get("kalshi_close"))
+                      if c), default=None)
         return {
+            "closes": closes,
             "pair": p["name"], "verified": p["verified"],
             "similarity": p["similarity"],
+            "kalshi_title": p.get("kalshi_title"),
+            "poly_end": p.get("poly_end"),
+            "kalshi_close": p.get("kalshi_close"),
             "poly_yes": round(py.price, 3) if py else None,
             "poly_no": round(pn.price, 3) if pn else None,
             "kalshi_yes": round(ky[0], 3) if ky else None,
             "kalshi_no": round(kn[0], 3) if kn else None,
             "yes_gap": round(yes_gap, 3) if yes_gap is not None else None,
-            "combo": best[0] if best else None,
-            "cost": round(best[1], 3) if best else None,
-            "edge": round(1 - best[1], 4) if best else None,
-            "fee": round(best[2], 3) if best else None,
-            "depth": best[3] if best else None,   # Poly-side top-of-book
+            "combo": best["name"] if best else None,
+            "cost": round(best["cost"], 3) if best else None,
+            "edge": round(1 - best["cost"], 4) if best else None,
+            "fee": round(best["fee"], 3) if best else None,
+            "depth": best["depth"] if best else None,  # Poly-side top-of-book
+            "legs": best["legs"] if best else [],
+            "since": None,
             "poly_url": p["poly_url"], "kalshi_url": p["kalshi_url"],
         }
+
+    def _discord_alert(self, r: dict) -> None:
+        """One ping per new opportunity episode. Set DISCORD_WEBHOOK_URL."""
+        if not DISCORD_WEBHOOK:
+            return
+        legs = "\n".join(
+            f"**{i + 1}.** Buy **{l['side']}** on {l['platform']} @ "
+            f"${l['price']:.3f} — [open]({l['url']})"
+            for i, l in enumerate(r.get("legs") or []))
+        payload = {"embeds": [{
+            "title": f"Arb +{r['edge'] * 100:.2f}% — {r['pair'][:230]}",
+            "description": f"{legs}\nCost **${r['cost']:.3f}** per $1 payout "
+                           f"· depth {r['depth']}",
+            "color": 0x2F7FE8,
+        }]}
+        try:
+            requests.post(DISCORD_WEBHOOK, json=payload, timeout=10)
+            log.info("Discord alert sent: %s", r["pair"])
+        except Exception:
+            log.warning("Discord alert failed", exc_info=True)
+
+    def _track_episodes(self, rows: list[dict], ts: str) -> None:
+        """Group detections into episodes: one history entry per stretch an
+        edge stays live, carrying peak edge and duration."""
+        now = time.time()
+        active = set()
+        for r in rows:
+            if r["edge"] is None or r["edge"] < MIN_EDGE:
+                continue
+            key = f'{r["pair"]}|{r["combo"]}'
+            active.add(key)
+            ep = self._episodes.get(key)
+            if ep and now - ep["_seen"] < EPISODE_GAP:
+                ep.update(last=ts, _seen=now, live=True)
+                if r["edge"] > ep["peak_edge"]:
+                    ep.update(peak_edge=r["edge"], peak_cost=r["cost"])
+            else:
+                ep = {"pair": r["pair"], "combo": r["combo"],
+                      "first": ts, "last": ts, "_seen": now,
+                      "peak_edge": r["edge"], "peak_cost": r["cost"],
+                      "live": True}
+                self._episodes[key] = ep
+                self.history.appendleft(ep)
+                self._discord_alert(r)
+            r["since"] = ep["first"]
+        for key, ep in self._episodes.items():
+            if key not in active:
+                ep["live"] = False
 
     def scan(self) -> None:
         """One cycle = 2-3 HTTP requests total (both APIs support batching),
@@ -204,13 +312,8 @@ class Tracker:
                   reverse=True)
 
         ts = _now()
+        self._track_episodes(rows, ts)
         edges = [r["edge"] for r in rows if r["edge"] is not None]
-        for r in rows:
-            if r["edge"] is not None and r["edge"] >= MIN_EDGE:
-                key = f'{r["pair"]}|{r["combo"]}'
-                if time.time() - self._last_logged.get(key, 0) > 300:
-                    self._last_logged[key] = time.time()
-                    self.history.appendleft({**r, "timestamp": ts})
         with self._lock:
             self.rows = rows
             self.scans += 1
@@ -249,6 +352,9 @@ class Tracker:
 
     def state(self) -> dict:
         with self._lock:
+            today = _now()[:10]
+            history = [{k: v for k, v in ep.items() if not k.startswith("_")}
+                       for ep in self.history]
             return {
                 "status": self.status, "last_scan": self.last_scan,
                 "scans": self.scans, "discovery_at": self.discovery_at,
@@ -256,258 +362,29 @@ class Tracker:
                 "opportunities": [r for r in self.rows
                                   if r["edge"] is not None
                                   and r["edge"] >= MIN_EDGE],
-                "history": list(self.history),
+                "history": history,
+                "arbs_today": sum(1 for ep in history
+                                  if (ep.get("first") or "").startswith(today)),
                 "edge_series": list(self.edge_series),
                 "config": {"poll_seconds": POLL_SECONDS, "top_n": TOP_N,
                            "similarity": SIMILARITY,
-                           "min_edge_pct": MIN_EDGE * 100},
+                           "min_edge_pct": MIN_EDGE * 100,
+                           "discord": bool(DISCORD_WEBHOOK)},
             }
 
 
 TRACKER = Tracker()
 app = Flask(__name__)
 
-PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Poly ⇄ Kalshi — Inefficiency Tracker</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-<style>
- :root{
-  --bg:#070b14; --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.14);
-  --ink:#f2f5fa; --ink-2:#96a0b5; --ink-3:#5a6478;
-  --accent:#7ab8ff; --accent-deep:#4f97ee;
-  --pos:#34d399; --neg:#f87171; --warn:#d9a23c;
- }
- *{box-sizing:border-box}
- body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;
-      background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
- .wrap{max-width:1100px;margin:0 auto;padding:0 28px 64px}
- header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:36px 0 8px}
- .brand{font-size:17px;font-weight:650;letter-spacing:-.01em}
- .brand em{font-style:normal;color:var(--accent)}
- .updated{font-size:12px;color:var(--ink-2);margin-left:auto;display:flex;align-items:center;
-  gap:8px;border:1px solid var(--line-2);border-radius:99px;padding:6px 14px;
-  font-variant-numeric:tabular-nums}
- .updated b{color:var(--ink);font-weight:600}
- .updated.stale{color:var(--warn);border-color:rgba(217,162,60,.4)}
- @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
- .dot{width:7px;height:7px;border-radius:99px;background:var(--pos);
-      animation:pulse 2s ease-in-out infinite;flex:none}
- .updated.stale .dot{background:var(--warn);animation:none}
- .dot.err{background:var(--neg);animation:none}
- button.notif{background:none;border:1px solid var(--line-2);color:var(--ink-2);
-  border-radius:99px;padding:5px 14px;font-size:12px;cursor:pointer;font-family:inherit}
- button.notif:hover{border-color:var(--accent);color:var(--ink)}
- .caution{font-size:12px;color:var(--warn);border:1px solid rgba(217,162,60,.25);
-  border-radius:10px;padding:9px 14px;margin:14px 0 34px;line-height:1.5}
- h2{font-size:11px;font-weight:600;color:var(--ink-3);text-transform:uppercase;
-    letter-spacing:.14em;margin:44px 0 14px}
- h2 small{text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink-3)}
- /* top 3 */
- .top3{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
- .op{border:1px solid var(--line);border-radius:14px;padding:20px 20px 16px;
-     position:relative;background:transparent;display:flex;flex-direction:column;gap:8px}
- .op.first{border-color:rgba(122,184,255,.5)}
- .op .rank{position:absolute;top:14px;right:18px;font-size:26px;font-weight:700;
-           color:var(--ink);opacity:.14}
- .op .edge{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}
- .op .edge.pos{color:var(--pos)} .op .edge.neg{color:var(--neg)}
- .op .name{font-size:13.5px;line-height:1.45;color:var(--ink);min-height:38px}
- .op .meta{font-size:12px;color:var(--ink-2);line-height:1.7}
- .op .meta b{color:var(--ink);font-weight:600}
- .btns{display:flex;gap:8px;margin-top:6px}
- a.mbtn{flex:1;text-align:center;border:1px solid var(--line-2);border-radius:9px;
-  padding:7px 8px;font-size:12px;font-weight:600;color:var(--accent);white-space:nowrap}
- a.mbtn:hover{border-color:var(--accent);background:rgba(122,184,255,.08);text-decoration:none}
- .empty{border:1px dashed var(--line);border-radius:14px;padding:22px;
-        color:var(--ink-3);font-size:13px}
- /* stats strip */
- .strip{display:flex;gap:36px;flex-wrap:wrap;margin-top:30px;padding:18px 0;
-        border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
- .stat .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
- .stat .l{font-size:10.5px;color:var(--ink-3);text-transform:uppercase;letter-spacing:.1em;margin-top:2px}
- /* tables */
- .tablebox{overflow-x:auto}
- table{width:100%;border-collapse:collapse;font-size:13px}
- th{font-size:10.5px;font-weight:600;color:var(--ink-3);text-transform:uppercase;
-    letter-spacing:.1em;text-align:left;padding:0 12px 9px 0;border-bottom:1px solid var(--line-2);
-    white-space:nowrap}
- td{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);white-space:nowrap;
-    color:var(--ink-2);font-variant-numeric:tabular-nums}
- td.q{white-space:normal;min-width:230px;color:var(--ink)}
- td.num,th.num{text-align:right}
- tr:hover td{background:rgba(255,255,255,.02)}
- .pos{color:var(--pos)} .neg{color:var(--neg)}
- .muted{color:var(--ink-3)}
- .badge{font-size:10.5px;color:var(--ink-3);border:1px solid var(--line);
-        border-radius:99px;padding:1.5px 8px;white-space:nowrap}
- .badge.ver{color:var(--pos);border-color:rgba(52,211,153,.3)}
- a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
- .chartbox{height:200px;border:1px solid var(--line);border-radius:14px;padding:16px}
- footer{color:var(--ink-3);font-size:12px;line-height:1.7;margin-top:52px;
-        border-top:1px solid var(--line);padding-top:18px}
-</style></head><body><div class="wrap">
-<header>
- <div class="brand">poly <em>⇄</em> kalshi <span style="color:var(--ink-3);font-weight:400">/ inefficiency tracker</span></div>
- <div class="updated" id="updated"><span class="dot" id="dot"></span>
-  <span id="upd-text">connecting…</span></div>
- <button class="notif" id="notif-btn">notifications</button>
-</header>
-<div class="caution">Pairs are auto-matched by title similarity and <b>not verified</b> —
-resolution rules may differ between platforms. Verify both rulebooks before acting.
-Not financial advice.</div>
-
-<h2>Top 3 money-makers right now</h2>
-<div class="top3" id="top3"></div>
-
-<div class="strip" id="strip"></div>
-
-<h2>The list <small>— every tracked pair, best combo first</small></h2>
-<div class="tablebox"><table id="watch"><thead><tr>
- <th>Market</th><th>Match</th><th class="num">Poly Y</th><th class="num">Poly N</th>
- <th class="num">Kalshi Y</th><th class="num">Kalshi N</th><th>Best combo</th>
- <th class="num">Cost/$1</th><th class="num">Edge</th><th></th></tr></thead>
- <tbody></tbody></table></div>
-
-<h2>Best edge over time <small>— % per $1 pair, after fees</small></h2>
-<div class="chartbox"><canvas id="chart"></canvas></div>
-
-<h2>Recent inefficiencies logged</h2>
-<div class="tablebox"><table id="hist"><thead><tr>
- <th>Time UTC</th><th>Market</th><th>Combo</th><th class="num">Cost/$1</th>
- <th class="num">Edge</th></tr></thead><tbody></tbody></table></div>
-
-<footer>Buying YES on one platform and NO on the other pays $1 at resolution
-<i>if both markets resolve identically</i>. Cost/$1 includes the Kalshi taker fee and a
-slippage buffer; edge is profit per $1 pair. Real post-fee edges are rare and vanish in
-seconds — treat this as research, not signals. This site only reads public prices; it
-never places orders.</footer>
-</div>
-<script>
-let chart; const seen = new Set();
-const esc = s => String(s ?? '').replace(/[&<>"']/g,
-  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pct = e => e === null || e === undefined ? '<span class="muted">–</span>'
- : `<span class="${e >= 0 ? 'pos' : 'neg'}">${e >= 0 ? '+' : ''}${(e*100).toFixed(2)}%</span>`;
-const f = v => v === null || v === undefined ? '–' : (+v).toFixed(3);
-const links = r => `<a href="${esc(r.poly_url)}" target="_blank">poly</a>&nbsp;·&nbsp;<a href="${esc(r.kalshi_url)}" target="_blank">kalshi</a>`;
-const badge = r => r.verified ? '<span class="badge ver">verified</span>'
- : `<span class="badge">${esc(Math.round(r.similarity))}%</span>`;
-
-document.getElementById('notif-btn').onclick = async (e) => {
- const p = await Notification.requestPermission();
- e.target.textContent = p === 'granted' ? 'notifications on' : 'blocked';
-};
-if ('Notification' in window && Notification.permission === 'granted')
- document.getElementById('notif-btn').textContent = 'notifications on';
-function notify(o){
- const key = o.pair + '|' + o.combo;
- if (seen.has(key)) return;
- seen.add(key); setTimeout(() => seen.delete(key), 15*60*1000);
- if ('Notification' in window && Notification.permission === 'granted')
-  new Notification('Arb ' + (o.edge*100).toFixed(2) + '%: ' + o.pair,
-   {body: o.combo + ' — cost ' + o.cost + '/$1'});
-}
-
-function topCard(r, i){
- const cls = r.edge !== null && r.edge >= 0 ? 'pos' : 'neg';
- return `<div class="op${i === 0 ? ' first' : ''}">
-  <div class="rank">${i+1}</div>
-  <div class="edge ${cls}">${r.edge === null ? '–' : (r.edge >= 0 ? '+' : '') + (r.edge*100).toFixed(2) + '%'}</div>
-  <div class="name">${esc(r.pair)}</div>
-  <div class="meta"><b>${esc(r.combo) || '–'}</b> · cost ${f(r.cost)}/$1<br>
-   depth ${r.depth ?? '–'} · ${badge(r)}</div>
-  <div class="btns">
-   <a class="mbtn" href="${esc(r.poly_url)}" target="_blank">Polymarket ↗</a>
-   <a class="mbtn" href="${esc(r.kalshi_url)}" target="_blank">Kalshi ↗</a>
-  </div></div>`;
-}
-
-let lastScanMs = null, lastScanClock = '';
-function tick(){
- const box = document.getElementById('updated');
- const txt = document.getElementById('upd-text');
- if (lastScanMs === null) return;
- const s = Math.max(0, Math.round((Date.now() - lastScanMs) / 1000));
- const stale = s > 30;
- box.classList.toggle('stale', stale);
- txt.innerHTML = stale
-  ? `stale — last update <b>${s}s ago</b> (${lastScanClock} UTC)`
-  : `live · updated <b>${s < 2 ? 'just now' : s + 's ago'}</b> · ${lastScanClock} UTC`;
-}
-setInterval(tick, 1000);
-
-async function refresh(){
- let d;
- try { d = await (await fetch('/api/state')).json(); }
- catch (e) {
-  document.getElementById('upd-text').textContent = 'connection lost';
-  document.getElementById('updated').classList.add('stale');
-  document.getElementById('dot').className = 'dot err'; return;
- }
- document.getElementById('dot').className = d.status === 'ok' ? 'dot' : 'dot err';
- if (d.last_scan) {
-  lastScanMs = Date.parse(d.last_scan);
-  lastScanClock = d.last_scan.replace('T',' ').slice(11,19);
- }
- tick();
-
- const priced = d.rows.filter(r => r.edge !== null);
- document.getElementById('top3').innerHTML = priced.length
-  ? priced.slice(0,3).map(topCard).join('')
-  : '<div class="empty">discovering markets and pulling first prices…</div>';
-
- const best = priced.length ? priced[0].edge : null;
- document.getElementById('strip').innerHTML = [
-  ['pairs tracked', d.pairs_tracked],
-  ['live arbs', d.opportunities.length],
-  ['best edge', best === null ? '–' : (best >= 0 ? '+' : '') + (best*100).toFixed(2) + '%'],
-  ['logged', d.history.length], ['scans', d.scans],
-  ['poll', d.config.poll_seconds + 's']
- ].map(([l,v])=>`<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
-
- d.opportunities.forEach(notify);
- document.querySelector('#watch tbody').innerHTML = d.rows.map(r=>
-  `<tr><td class="q">${esc(r.pair)}</td><td>${badge(r)}</td>
-   <td class="num">${f(r.poly_yes)}</td><td class="num">${f(r.poly_no)}</td>
-   <td class="num">${f(r.kalshi_yes)}</td><td class="num">${f(r.kalshi_no)}</td>
-   <td>${esc(r.combo) || '–'}</td><td class="num">${f(r.cost)}</td>
-   <td class="num">${pct(r.edge)}</td><td>${links(r)}</td></tr>`
- ).join('') || '<tr><td colspan="10" class="muted">discovering markets…</td></tr>';
-
- document.querySelector('#hist tbody').innerHTML = d.history.slice(0,30).map(r=>
-  `<tr><td>${esc((r.timestamp||'').replace('T',' ').slice(5,19))}</td>
-   <td class="q">${esc(r.pair)}</td><td>${esc(r.combo)}</td>
-   <td class="num">${f(r.cost)}</td><td class="num">${pct(r.edge)}</td></tr>`
- ).join('') || '<tr><td colspan="5" class="muted">nothing yet — edges ≥ ' +
-   d.config.min_edge_pct.toFixed(1) + '% get logged here</td></tr>';
-
- const pts = d.edge_series.map(p=>({x:p.t, y:p.edge}));
- if(!chart){
-  chart = new Chart(document.getElementById('chart'), {type:'line',
-   data:{datasets:[{label:'best edge', data:pts, borderColor:'#4f97ee',
-    borderWidth:2, pointRadius:0, pointHitRadius:8,
-    backgroundColor:'rgba(79,151,238,.09)', fill:true, tension:.35, spanGaps:true}]},
-   options:{maintainAspectRatio:false, animation:false,
-    parsing:{xAxisKey:'x', yAxisKey:'y'},
-    interaction:{mode:'index', intersect:false},
-    scales:{x:{ticks:{color:'#5a6478',maxTicksLimit:10,font:{size:10}},
-               grid:{display:false}, border:{color:'rgba(255,255,255,.14)'}},
-            y:{ticks:{color:'#5a6478',font:{size:10},callback:v=>v+'%'},
-               grid:{color:'rgba(255,255,255,.05)'}, border:{display:false}}},
-    plugins:{legend:{display:false},
-     tooltip:{backgroundColor:'#111827', borderColor:'rgba(255,255,255,.14)',
-      borderWidth:1, titleColor:'#96a0b5', bodyColor:'#f2f5fa', padding:10,
-      displayColors:false, callbacks:{label:c=>'best edge ' + c.parsed.y + '%'}}}}});
- } else { chart.data.datasets[0].data = pts; chart.update('none'); }
-}
-refresh(); setInterval(refresh, 5000);
-</script></body></html>"""
-
 
 @app.route("/")
-def index():
-    return PAGE
+def home():
+    return HOME
+
+
+@app.route("/dashboard")
+def dashboard():
+    return DASHBOARD
 
 
 @app.route("/api/state")

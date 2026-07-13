@@ -17,4 +17,8 @@ services:
       - key: ARB_TOP_N
         value: "20"
       - key: ARB_SIMILARITY
-        value: "90"
+        value: "85"
+      # Optional: create a webhook in your Discord channel settings and
+      # paste its URL in the Render dashboard to get arb alerts.
+      - key: DISCORD_WEBHOOK_URL
+        sync: false

@@ -74,12 +74,13 @@ class PolymarketData:
         return Book(yes_asks=self._asks(yes_token), no_asks=self._asks(no_token))
 
     def asks_batch(self, token_ids: list[str]) -> dict[str, list[BookLevel]]:
-        """Sorted asks for many tokens via one POST /books per 50 tokens."""
+        """Sorted asks for many tokens via one POST /books per 25 tokens.
+        (Bigger chunks intermittently hit read timeouts on the CLOB.)"""
         out: dict[str, list[BookLevel]] = {}
-        for i in range(0, len(token_ids), 50):
-            chunk = token_ids[i:i + 50]
+        for i in range(0, len(token_ids), 25):
+            chunk = token_ids[i:i + 25]
             r = self.s.post(f"{CLOB}/books",
-                            json=[{"token_id": t} for t in chunk], timeout=15)
+                            json=[{"token_id": t} for t in chunk], timeout=30)
             r.raise_for_status()
             for b in r.json():
                 levels = [BookLevel(float(a["price"]), float(a["size"]))

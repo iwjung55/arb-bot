@@ -75,6 +75,14 @@ class KalshiData:
                 break
         return out[:limit]
 
+    def series_title(self, series_ticker: str) -> str | None:
+        """Series title, used to build exact kalshi.com market URLs
+        (/markets/<series_lower>/<slugified series title>)."""
+        r = self.s.get(f"{self.base}/series/{series_ticker}", timeout=15)
+        if r.status_code != 200:
+            return None
+        return (r.json().get("series") or {}).get("title")
+
     def quotes(self, tickers: list[str]) -> dict[str, dict]:
         """Best asks for many tickers in one /markets call per 100 tickers.
 
