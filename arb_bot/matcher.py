@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 
 import yaml
-from rapidfuzz import fuzz
+from rapidfuzz import fuzz, process
 
 log = logging.getLogger(__name__)
 
@@ -58,20 +58,26 @@ def title_conflict(a: str, b: str) -> bool:
 
 def find_candidates(poly_markets: list[dict], kalshi_markets: list[dict],
                     threshold: int) -> list[dict]:
-    kalshi_titles = [(_norm(m.get("title", "")), m) for m in kalshi_markets]
+    # token_sort (not token_set): subset titles like "X wins" vs
+    # "X qualifies for the runoff" must not score as equivalents.
+    # Speed: token_sort_ratio(a, b) == ratio(sorted(a), sorted(b)), so sort
+    # each title's tokens ONCE up front and run plain ratio in C via
+    # process.extractOne — avoids re-sorting every title per comparison,
+    # which matters on tiny cloud CPUs.
+    def tsort(s: str) -> str:
+        return " ".join(sorted(s.split()))
+
+    kalshi_sorted = [tsort(_norm(m.get("title", ""))) for m in kalshi_markets]
     out = []
     for pm in poly_markets:
         q = _norm(pm.get("question", ""))
         if not q:
             continue
-        best_score, best_m = 0, None
-        for kt, km in kalshi_titles:
-            # token_sort (not token_set): subset titles like "X wins" vs
-            # "X qualifies for the runoff" must not score as equivalents.
-            score = fuzz.token_sort_ratio(q, kt)
-            if score > best_score:
-                best_score, best_m = score, km
-        if best_m is not None and best_score >= threshold:
+        hit = process.extractOne(tsort(q), kalshi_sorted,
+                                 scorer=fuzz.ratio,
+                                 score_cutoff=threshold)
+        best_score, best_m = (hit[1], kalshi_markets[hit[2]]) if hit else (0, None)
+        if best_m is not None:
             out.append({
                 "similarity": round(best_score, 1),
                 "poly_question": pm.get("question"),

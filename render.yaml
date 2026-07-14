@@ -15,12 +15,13 @@ services:
         value: 3.12.3
       # Tune the tracker (all optional):
       - key: ARB_POLL_SECONDS
-        value: "10"
-      # Free tier is ~0.1 vCPU — keep the fuzzy-match workload small:
+        value: "5"
+      # Full coverage is fine now that the matcher runs its inner loop in C
+      # (~1s on a laptop, ~10s on the free tier's 0.1 vCPU):
       - key: ARB_POLY_LIMIT
-        value: "800"
+        value: "2000"
       - key: ARB_KALSHI_LIMIT
-        value: "3000"
+        value: "8000"
       - key: ARB_TOP_N
         value: "20"
       - key: ARB_SIMILARITY
