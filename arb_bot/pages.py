@@ -104,7 +104,7 @@ HOME = """<!doctype html><html><head><meta charset="utf-8">
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
 <nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
- <div class="links"><a href="/" class="on">Home</a><a href="/dashboard">Dashboard</a></div>
+ <div class="links"><a href="/" class="on">Home</a><a href="/dashboard">Dashboard</a><a href="/models">Models</a></div>
  <div class="updated" id="updated"><span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
 </nav>
 
@@ -308,7 +308,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
 <nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
- <div class="links"><a href="/">Home</a><a href="/dashboard" class="on">Dashboard</a></div>
+ <div class="links"><a href="/">Home</a><a href="/dashboard" class="on">Dashboard</a><a href="/models">Models</a></div>
  <div class="updated" id="updated"><span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
  <button class="ghost" id="notif-btn">notifications</button>
 </nav>
@@ -642,4 +642,146 @@ async function refresh(){
  else{chart.data.datasets[0].data=pts;chart.update('none')}
 }
 refresh();setInterval(refresh,5000);
+</script></body></html>"""
+
+MODELS = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Models — ArbBot</title>
+""" + STYLE + """<style>
+ .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+ .mcard{padding:24px;display:flex;flex-direction:column;gap:12px}
+ .mcard h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em}
+ .mcard .src{font-size:11.5px;color:var(--ink3)}
+ .mcard .src a{color:var(--ink3);text-decoration:underline}
+ .selRow{display:flex;gap:10px;align-items:center}
+ .selRow label{font-size:10.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;
+  letter-spacing:.1em;width:44px;flex:none}
+ select.sel{flex:1;background:rgba(13,21,38,.8);border:1px solid var(--brd);border-radius:10px;
+  padding:9px 12px;color:var(--ink);font-family:inherit;font-size:13px;outline:none;min-width:0}
+ select.sel:focus{border-color:var(--accent)}
+ .res{display:flex;flex-direction:column;gap:8px;min-height:96px}
+ .rRow{display:flex;gap:12px;align-items:center}
+ .rRow .nm{width:34%;font-size:12.5px;font-weight:600;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+ .rRow .pbar{flex:1;position:relative;height:10px;border-radius:99px;
+  background:rgba(255,255,255,.06);border:1px solid var(--brd-soft)}
+ .rRow .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#2f6fd4,#79b8ff);
+  box-shadow:0 0 14px rgba(121,184,255,.3);transition:width .5s ease}
+ .rRow.win .fill{background:linear-gradient(90deg,#1d9d6b,#3ddc97);
+  box-shadow:0 0 14px rgba(61,220,151,.35)}
+ .rRow .pc{width:52px;text-align:right;font-weight:750;font-size:14px;
+  font-variant-numeric:tabular-nums}
+ .meth{font-size:11.5px;color:var(--ink3);line-height:1.55;border-top:1px solid var(--brd-soft);
+  padding-top:10px}
+ .mcard.dim{opacity:.65}
+ .err{font-size:12.5px;color:var(--warn)}
+</style></head><body>
+<div class="blob b1"></div><div class="blob b2"></div>
+<div class="wrap">
+<nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
+ <div class="links"><a href="/">Home</a><a href="/dashboard">Dashboard</a>
+  <a href="/models" class="on">Models</a></div>
+</nav>
+<div class="caution">These are <b>documented baseline models with live public inputs</b> —
+ratings and standings, no injuries, lineups or schedule context. Treat them as a
+starting point, not an edge. Not betting advice.</div>
+
+<h2>Head-to-head predictors <small>— pick two teams, get win probabilities</small></h2>
+<div class="mgrid">
+ <div class="panel mcard" id="c-soccer">
+  <h3>⚽ Club Soccer</h3>
+  <div class="src">live Elo ratings from <a href="http://clubelo.com" target="_blank">clubelo.com</a>
+   · top 120 clubs worldwide</div>
+  <div class="selRow"><label>home</label><select class="sel" id="soccer-h"></select></div>
+  <div class="selRow"><label>away</label><select class="sel" id="soccer-a"></select></div>
+  <div class="res" id="soccer-res"><span class="muted">loading ratings…</span></div>
+  <div class="meth" id="soccer-meth">Elo win expectancy with +65 home advantage;
+   draw share from World Football Elo's empirical curve.</div>
+ </div>
+ <div class="panel mcard" id="c-mlb">
+  <h3>⚾ Baseball (MLB)</h3>
+  <div class="src">live standings from the official MLB StatsAPI</div>
+  <div class="selRow"><label>home</label><select class="sel" id="mlb-h"></select></div>
+  <div class="selRow"><label>away</label><select class="sel" id="mlb-a"></select></div>
+  <div class="res" id="mlb-res"><span class="muted">loading standings…</span></div>
+  <div class="meth" id="mlb-meth">Bill James log5 head-to-head on current win%,
+   home edge from the long-run 54% home win rate.</div>
+ </div>
+ <div class="panel mcard" id="c-nba">
+  <h3>🏀 Basketball (NBA)</h3>
+  <div class="src">standings from ESPN's public API (off-season: last season's records)</div>
+  <div class="selRow"><label>home</label><select class="sel" id="nba-h"></select></div>
+  <div class="selRow"><label>away</label><select class="sel" id="nba-a"></select></div>
+  <div class="res" id="nba-res"><span class="muted">loading standings…</span></div>
+  <div class="meth" id="nba-meth">log5 on win%, home edge from the long-run
+   ~57.5% home win rate.</div>
+ </div>
+ <div class="panel mcard">
+  <h3>🗳 Politics &amp; everything else</h3>
+  <div class="src">live from Polymarket + Kalshi order books</div>
+  <div class="res" style="min-height:0"><p style="margin:6px 0;font-size:13.5px;color:var(--ink2);line-height:1.6">
+   For elections and world events, the best available model <i>is</i> the market:
+   the Forecasts section blends both venues' implied probabilities into one
+   consensus per event — sharper than any single pundit or poll model.</p></div>
+  <a class="cta sub" style="align-self:flex-start" href="/dashboard">Open Forecasts →</a>
+  <div class="meth">Mid-of-book implied probability per venue, liquidity-blind blend.</div>
+ </div>
+ <div class="panel mcard dim">
+  <h3>⛳ Golf</h3>
+  <div class="src">needs licensed data</div>
+  <div class="res" style="min-height:0"><p style="margin:6px 0;font-size:13px;color:var(--ink2);line-height:1.6">
+   Golf field modeling needs OWGR/strokes-gained data, which has no free
+   machine-readable source (DataGolf licenses it). Rather than fake it,
+   this stays off until real inputs exist.</p></div>
+ </div>
+</div>
+
+<footer>Model quality note: these baselines are calibrated on public aggregates and
+long-run constants. The arb data book this site collects is the raw material for a
+properly validated custom model later — once markets it tracked resolve, forecasts
+can be scored against reality.</footer>
+</div>
+<script>
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function bars(el,labels,probs){
+ const win=probs.indexOf(Math.max(...probs));
+ el.innerHTML=labels.map((l,i)=>`<div class="rRow${i===win?' win':''}">
+  <span class="nm" title="${esc(l)}">${esc(l)}</span>
+  <div class="pbar"><div class="fill" style="width:${(probs[i]*100).toFixed(1)}%"></div></div>
+  <span class="pc">${(probs[i]*100).toFixed(0)}%</span></div>`).join('');
+}
+async function predict(sport){
+ const h=document.getElementById(sport+'-h').value;
+ const a=document.getElementById(sport+'-a').value;
+ if(!h||!a)return;
+ const res=document.getElementById(sport+'-res');
+ if(h===a){res.innerHTML='<span class="muted">pick two different teams</span>';return}
+ try{
+  const d=await(await fetch(`/api/predict?sport=${sport}&home=${encodeURIComponent(h)}&away=${encodeURIComponent(a)}`)).json();
+  if(d.error){res.innerHTML=`<span class="err">${esc(d.error)}</span>`;return}
+  bars(res,d.labels,d.probs);
+  document.getElementById(sport+'-meth').textContent=d.method+' · '+d.inputs;
+ }catch(e){res.innerHTML='<span class="err">prediction failed — try again</span>'}
+}
+function fill(sport,teams,d1,d2){
+ for(const suf of ['h','a']){
+  const sel=document.getElementById(sport+'-'+suf);
+  sel.innerHTML=teams.map(t=>`<option value="${esc(t.name)}">${esc(t.name)} — ${esc(t.meta)}</option>`).join('');
+  sel.onchange=()=>predict(sport);
+ }
+ document.getElementById(sport+'-h').value=teams[d1].name;
+ document.getElementById(sport+'-a').value=teams[d2].name;
+ predict(sport);
+}
+(async()=>{
+ let d;try{d=await(await fetch('/api/models')).json()}catch(e){
+  for(const s of ['soccer','mlb','nba'])
+   document.getElementById(s+'-res').innerHTML='<span class="err">could not load data sources</span>';
+  return}
+ for(const s of ['soccer','mlb','nba']){
+  if(d[s]&&d[s].teams.length>1)fill(s,d[s].teams,0,1);
+  else document.getElementById(s+'-res').innerHTML=
+   `<span class="err">source unavailable${d[s]&&d[s].error?': '+esc(d[s].error):''}</span>`;
+ }
+})();
 </script></body></html>"""

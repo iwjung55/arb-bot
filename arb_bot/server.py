@@ -28,11 +28,12 @@ from collections import deque
 
 import requests
 import yaml
-from flask import Flask, Response, jsonify
+from flask import Flask, Response, jsonify, request
 
+from . import models as pmodels
 from .kalshi import KalshiData, taker_fee
 from .matcher import find_candidates, title_conflict
-from .pages import DASHBOARD, HOME
+from .pages import DASHBOARD, HOME, MODELS
 from .polymarket import PolymarketData
 from .storage import Store
 
@@ -506,6 +507,42 @@ def home():
 @app.route("/dashboard")
 def dashboard():
     return DASHBOARD
+
+
+@app.route("/models")
+def models_page():
+    return MODELS
+
+
+@app.route("/api/models")
+def models_api():
+    out = {}
+    for key, fn in (("soccer", pmodels.soccer_teams),
+                    ("mlb", pmodels.mlb_teams),
+                    ("nba", pmodels.nba_teams)):
+        try:
+            out[key] = {"teams": fn(), "error": None}
+        except Exception as e:
+            log.warning("model source %s failed: %s", key, e)
+            out[key] = {"teams": [], "error": str(e)[:120]}
+    return jsonify(out)
+
+
+@app.route("/api/predict")
+def predict_api():
+    sport = request.args.get("sport", "")
+    home = request.args.get("home", "")
+    away = request.args.get("away", "")
+    try:
+        if sport == "soccer":
+            return jsonify(pmodels.predict_soccer(home, away))
+        if sport in ("mlb", "nba"):
+            return jsonify(pmodels.predict_log5(sport, home, away))
+    except KeyError as e:
+        return jsonify({"error": f"unknown team {e}"}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)[:120]}), 502
+    return jsonify({"error": "unknown sport"}), 400
 
 
 @app.route("/api/state")
