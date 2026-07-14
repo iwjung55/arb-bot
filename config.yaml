@@ -43,11 +43,11 @@ alerts:
   # 2-Step Verification -> App passwords), then before running:
   #   export ALERT_SMTP_PASSWORD=<app password>
   email:
-    enabled: true
+    enabled: false           # set true + fill in your address to enable
     smtp_host: smtp.gmail.com
     smtp_port: 587
-    smtp_user: isaacjung0702@gmail.com   # sender (your gmail)
-    to_addr: isaacjung0702@gmail.com     # where alerts go
+    smtp_user: you@example.com   # sender (your gmail)
+    to_addr: you@example.com     # where alerts go
     password_env: ALERT_SMTP_PASSWORD
   # Optional extras. Leave empty to skip.
   telegram_bot_token: ""     # from @BotFather
