@@ -46,6 +46,8 @@ DISCOVERY_MINUTES = float(os.environ.get("ARB_DISCOVERY_MINUTES", 30))
 TOP_N = int(os.environ.get("ARB_TOP_N", 40))
 SIMILARITY = int(os.environ.get("ARB_SIMILARITY", 80))
 MIN_EDGE = float(os.environ.get("ARB_MIN_EDGE", 0.005))
+EV_MIN = float(os.environ.get("ARB_EV_MIN", 0.02))        # $/contract after fees
+EV_MIN_PROB = float(os.environ.get("ARB_EV_MIN_PROB", 0.50))
 SLIPPAGE = float(os.environ.get("ARB_SLIPPAGE_BUFFER", 0.005))
 CONFIG_PATH = os.environ.get("ARB_CONFIG", "config.yaml")
 # Discovery workload. Lower these on small cloud instances (0.1 vCPU):
@@ -267,11 +269,50 @@ class Tracker:
                 ]})
         best = min(combos, key=lambda c: c["cost"]) if combos else None
 
+        # Implied YES probability per venue (mid of yes_ask and 1-no_ask),
+        # blended into a market-consensus forecast. Same convention as ev.py.
+        poly_imp = ((py.price + (1 - pn.price)) / 2 if (py and pn)
+                    else (py.price if py else (1 - pn.price if pn else None)))
+        kalshi_imp = ((ky[0] + (1 - kn[0])) / 2 if (ky and kn)
+                      else (ky[0] if ky else (1 - kn[0] if kn else None)))
+        imps = [v for v in (poly_imp, kalshi_imp) if v is not None]
+        consensus = sum(imps) / len(imps) if imps else None
+
+        # Best single-sided +EV bet: buy where the OTHER venue's implied
+        # probability says the price is too low. Directional, not risk-free.
+        best_ev = None
+        buys = []
+        if kalshi_imp is not None:
+            if py:
+                buys.append(("Polymarket", "YES", py.price, kalshi_imp, 0.0))
+            if pn:
+                buys.append(("Polymarket", "NO", pn.price, 1 - kalshi_imp, 0.0))
+        if poly_imp is not None:
+            if ky:
+                buys.append(("Kalshi", "YES", ky[0], poly_imp,
+                             taker_fee(ky[0], 1)))
+            if kn:
+                buys.append(("Kalshi", "NO", kn[0], 1 - poly_imp,
+                             taker_fee(kn[0], 1)))
+        for platform, side, price, fair, fee in buys:
+            if not 0.03 <= price <= 0.97:      # dust/extremes are never real
+                continue
+            ev = fair - price - fee
+            if ev >= EV_MIN and fair >= EV_MIN_PROB and \
+                    (best_ev is None or ev > best_ev["ev"]):
+                best_ev = {"platform": platform, "side": side,
+                           "price": round(price, 3), "fair": round(fair, 3),
+                           "fee": round(fee, 3), "ev": round(ev, 4)}
+
         yes_gap = (py.price - ky[0]) if (py and ky) else None
         closes = min((c for c in (p.get("poly_end"), p.get("kalshi_close"))
                       if c), default=None)
         return {
             "closes": closes,
+            "poly_prob": round(poly_imp, 3) if poly_imp is not None else None,
+            "kalshi_prob": round(kalshi_imp, 3) if kalshi_imp is not None else None,
+            "consensus": round(consensus, 3) if consensus is not None else None,
+            "ev_bet": best_ev,
             "pair": p["name"], "verified": p["verified"],
             "similarity": p["similarity"],
             "kalshi_title": p.get("kalshi_title"),
@@ -448,6 +489,7 @@ class Tracker:
                            "similarity": SIMILARITY,
                            "min_edge_pct": MIN_EDGE * 100,
                            "slippage": SLIPPAGE,
+                           "ev_min": EV_MIN, "ev_min_prob": EV_MIN_PROB,
                            "discord": bool(DISCORD_WEBHOOK)},
             }
 

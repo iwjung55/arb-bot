@@ -239,6 +239,24 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   padding:7px 12px;font-size:12.5px;font-family:inherit;color:var(--ink);outline:none}
  .stakeIn:focus{border-color:var(--accent)}
  .lblc{font-size:12px;color:var(--ink3);font-weight:600}
+ /* forecasts */
+ .fcRow{display:flex;gap:16px;align-items:center;padding:10px 0;
+  border-bottom:1px solid var(--brd-soft);flex-wrap:wrap}
+ .fcRow:last-child{border-bottom:none}
+ .fcName{flex:1;min-width:230px;font-size:13px;font-weight:550;line-height:1.4}
+ .pbar{position:relative;flex:1.4;height:10px;border-radius:99px;min-width:170px;
+  background:rgba(255,255,255,.06);border:1px solid var(--brd-soft)}
+ .pbar .fill{height:100%;border-radius:99px;
+  background:linear-gradient(90deg,#2f6fd4,#79b8ff);
+  box-shadow:0 0 16px rgba(121,184,255,.35)}
+ .pbar .tick{position:absolute;top:-4px;width:2.5px;height:17px;border-radius:2px}
+ .tick.tp{background:#c48af7}
+ .tick.tk{background:#3ddc97}
+ .fcPct{width:56px;text-align:right;font-weight:750;font-size:15px;
+  font-variant-numeric:tabular-nums}
+ .fcLegend{font-size:11px;color:var(--ink3);display:flex;gap:14px;align-items:center;
+  padding:2px 0 10px}
+ .fcLegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
  /* time to act */
  .ttaRow{display:flex;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--brd-soft);
   font-size:13.5px;flex-wrap:wrap}
@@ -321,6 +339,22 @@ rulebooks before trading. Not financial advice.</div>
 
 <h2>Time to act <small>— best edges with more than 1 hour before the market closes</small></h2>
 <div class="panel" id="tta" style="padding:6px 18px"><div class="ttaRow muted">warming up…</div></div>
+
+<h2>Forecasts <small>— market-implied probability, both venues blended · prediction
+ markets are the sharpest forecasters available</small></h2>
+<div class="panel" style="padding:12px 20px 8px">
+ <div class="fcLegend"><span><i style="background:#c48af7"></i>Polymarket</span>
+  <span><i style="background:#3ddc97"></i>Kalshi</span>
+  <span class="muted">· bar = blended consensus</span></div>
+ <div id="fc"><div class="fcRow muted">warming up…</div></div>
+</div>
+
+<h2>+EV value bets <small>— one venue priced below the other's implied fair value ·
+ directional, NOT risk-free</small></h2>
+<div class="panel tablebox"><table id="ev"><thead><tr>
+ <th>Bet</th><th>Market</th><th class="num">Price</th><th class="num">Fair</th>
+ <th class="num">EV / contract</th><th class="num">Expected on stake</th>
+ <th class="num">Win prob</th><th></th></tr></thead><tbody></tbody></table></div>
 
 <div class="controls">
  <input type="search" id="q" placeholder="search markets…">
@@ -515,6 +549,40 @@ function render(){
    <span><a href="${esc(r.poly_url)}" target="_blank">poly</a> ·
     <a href="${esc(r.kalshi_url)}" target="_blank">kalshi</a></span></div>`;}).join('')
   :'<div class="ttaRow muted">no priced pairs with a known close date more than an hour out</div>';
+
+ /* forecasts: blended market-implied probabilities */
+ const fc=d.rows.filter(r=>r.consensus!==null&&visible(r))
+   .slice().sort((a,b)=>b.consensus-a.consensus).slice(0,12);
+ document.getElementById('fc').innerHTML=fc.map(r=>{
+  const dis=r.poly_prob!==null&&r.kalshi_prob!==null
+    ?Math.abs(r.poly_prob-r.kalshi_prob):0;
+  return `<div class="fcRow">
+   <div class="fcName">${esc(r.pair)}${dis>0.15
+     ?' <span class="chip warn" title="the venues disagree a lot — the pair may not be equivalent">venues disagree ⚠</span>':''}</div>
+   <div class="pbar"><div class="fill" style="width:${(r.consensus*100).toFixed(1)}%"></div>
+    ${r.poly_prob!==null?`<span class="tick tp" style="left:${(r.poly_prob*100).toFixed(1)}%" title="Polymarket ${(r.poly_prob*100).toFixed(0)}%"></span>`:''}
+    ${r.kalshi_prob!==null?`<span class="tick tk" style="left:${(r.kalshi_prob*100).toFixed(1)}%" title="Kalshi ${(r.kalshi_prob*100).toFixed(0)}%"></span>`:''}</div>
+   <div class="fcPct">${(r.consensus*100).toFixed(0)}%</div></div>`;}).join('')
+  ||'<div class="fcRow muted">no liquid pairs to forecast yet</div>';
+
+ /* +EV value bets */
+ const evs=d.rows.filter(r=>r.ev_bet&&visible(r))
+   .slice().sort((a,b)=>b.ev_bet.ev-a.ev_bet.ev).slice(0,8);
+ document.querySelector('#ev tbody').innerHTML=evs.map(r=>{
+  const b=r.ev_bet, url=b.platform==='Kalshi'?r.kalshi_url:r.poly_url;
+  const contracts=stake/b.price, exp=contracts*b.ev;
+  return `<tr><td data-l="bet">Buy <b>${esc(b.side)}</b> on ${esc(b.platform)}</td>
+   <td class="q">${esc(r.pair)}</td>
+   <td class="num" data-l="price">$${b.price.toFixed(3)}</td>
+   <td class="num" data-l="fair">$${b.fair.toFixed(3)}</td>
+   <td class="num pos" data-l="ev">+$${b.ev.toFixed(3)}</td>
+   <td class="num pos" data-l="expected">+$${exp.toFixed(2)} on $${stake}</td>
+   <td class="num" data-l="win prob">${(b.fair*100).toFixed(0)}%</td>
+   <td><a href="${esc(url)}" target="_blank">open ↗</a></td></tr>`;}).join('')
+  ||`<tr><td colspan="8" class="muted">none clearing the bar right now
+    (EV ≥ ${(d.config.ev_min*100).toFixed(0)}¢/contract after fees, win prob ≥
+    ${(d.config.ev_min_prob*100).toFixed(0)}%) — a ${(d.config.ev_min_prob*100).toFixed(0)}%
+    bet still loses ${(100-d.config.ev_min_prob*100).toFixed(0)}% of the time</td></tr>`;
 
  const rows=sortRows(d.rows.filter(visible));
  document.getElementById('count').textContent=
