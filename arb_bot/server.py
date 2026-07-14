@@ -28,12 +28,13 @@ from collections import deque
 
 import requests
 import yaml
-from flask import Flask, jsonify
+from flask import Flask, Response, jsonify
 
 from .kalshi import KalshiData, taker_fee
 from .matcher import find_candidates, title_conflict
 from .pages import DASHBOARD, HOME
 from .polymarket import PolymarketData
+from .storage import Store
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,6 +55,14 @@ KALSHI_LIMIT = int(os.environ.get("ARB_KALSHI_LIMIT", 8000))
 HISTORY_MAX = int(os.environ.get("ARB_HISTORY_MAX", 300))
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
 EPISODE_GAP = 300  # secs an edge may vanish before its episode is closed
+# History DB: free hosted Postgres via DATABASE_URL (durable on Render),
+# else a local SQLite file (durable on your own machine).
+DB_URL = os.environ.get("DATABASE_URL") or os.environ.get("ARB_DB", "arbbot.db")
+
+
+def _label(ts: str) -> str:
+    """Chart x label: 'MM-DD HH:MM' — history now spans days."""
+    return ts[5:16].replace("T", " ")
 
 
 def _now() -> str:
@@ -110,6 +119,22 @@ class Tracker:
         self._series_slugs: dict[str, str] = {}
         self._discoveries = 0
         self.debug: dict = {}   # timings + last error, exposed on /healthz
+        self._last_persist = 0.0
+        self._dirty_eps: set[str] = set()
+        self.samples = 0
+        self.store: Store | None = None
+        try:
+            self.store = Store(DB_URL)
+            for ts, edge in self.store.load_edge_series():
+                self.edge_series.append({"t": _label(ts), "edge": edge})
+            for ep in reversed(self.store.load_episodes(HISTORY_MAX)):
+                self.history.appendleft(ep)
+            self.samples = self.store.sample_count()
+            log.info("Loaded history: %d chart points, %d episodes, "
+                     "%d samples", len(self.edge_series), len(self.history),
+                     self.samples)
+        except Exception:
+            log.exception("Store unavailable — running memory-only")
 
     # ---------- discovery ----------
 
@@ -304,6 +329,7 @@ class Tracker:
                 ep.update(last=ts, _seen=now, live=True)
                 if r["edge"] > ep["peak_edge"]:
                     ep.update(peak_edge=r["edge"], peak_cost=r["cost"])
+                self._dirty_eps.add(key)
             else:
                 ep = {"pair": r["pair"], "combo": r["combo"],
                       "first": ts, "last": ts, "_seen": now,
@@ -311,11 +337,13 @@ class Tracker:
                       "live": True}
                 self._episodes[key] = ep
                 self.history.appendleft(ep)
+                self._dirty_eps.add(key)
                 self._discord_alert(r)
             r["since"] = ep["first"]
         for key, ep in self._episodes.items():
-            if key not in active:
+            if key not in active and ep["live"]:
                 ep["live"] = False
+                self._dirty_eps.add(key)
 
     def scan(self) -> None:
         """One cycle = 2-3 HTTP requests total (both APIs support batching),
@@ -335,14 +363,37 @@ class Tracker:
         ts = _now()
         self._track_episodes(rows, ts)
         edges = [r["edge"] for r in rows if r["edge"] is not None]
+        best = round(max(edges) * 100, 2) if edges else None
         with self._lock:
             self.rows = rows
             self.scans += 1
             self.last_scan = ts
             self.status = "ok"
-            self.edge_series.append(
-                {"t": ts[11:19], "edge": round(max(edges) * 100, 2)
-                 if edges else None})
+        self._persist(ts, rows, best)
+
+    def _persist(self, ts: str, rows: list[dict], best: float | None) -> None:
+        """Once per minute: append a chart point, sample every pair to the
+        data book, and flush changed episodes. Failures never stop scanning."""
+        if time.time() - self._last_persist < 60:
+            return
+        self._last_persist = time.time()
+        with self._lock:
+            self.edge_series.append({"t": _label(ts), "edge": best})
+        if not self.store:
+            return
+        try:
+            self.store.save_edge(ts, best)
+            self.store.save_samples(ts, rows)
+            self.samples += len(rows)
+            for key in list(self._dirty_eps):
+                ep = self._episodes.get(key)
+                if ep:
+                    self.store.save_episode(ep)
+            self._dirty_eps.clear()
+            self.debug["db_samples"] = self.samples
+        except Exception as e:
+            log.warning("Persist failed: %s", e)
+            self.debug["last_error"] = f"persist: {e!r}"[:300]
 
     # ---------- lifecycle ----------
 
@@ -391,6 +442,7 @@ class Tracker:
                 "history": history,
                 "arbs_today": sum(1 for ep in history
                                   if (ep.get("first") or "").startswith(today)),
+                "samples": self.samples,
                 "edge_series": list(self.edge_series),
                 "config": {"poll_seconds": POLL_SECONDS, "top_n": TOP_N,
                            "similarity": SIMILARITY,
@@ -417,6 +469,25 @@ def dashboard():
 @app.route("/api/state")
 def state():
     return jsonify(TRACKER.state())
+
+
+@app.route("/export.csv")
+def export_csv():
+    """The data book: per-pair per-minute samples, last 30 days."""
+    if not TRACKER.store:
+        return Response("no store configured\n", status=503)
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
+             ).isoformat(timespec="seconds")
+
+    def gen():
+        yield "ts,pair,poly_yes,poly_no,kalshi_yes,kalshi_no,cost,edge\n"
+        for row in TRACKER.store.sample_rows(since):
+            pair = str(row[1]).replace('"', "'")
+            rest = ",".join("" if v is None else str(v) for v in row[2:])
+            yield f'{row[0]},"{pair}",{rest}\n'
+    return Response(gen(), mimetype="text/csv",
+                    headers={"Content-Disposition":
+                             "attachment; filename=arbbot-data.csv"})
 
 
 @app.route("/healthz")

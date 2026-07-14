@@ -51,9 +51,10 @@ STYLE = """<style>
  h2 small{text-transform:none;letter-spacing:0;font-weight:450;color:var(--ink3)}
  a{color:var(--accent)} .muted{color:var(--ink3)}
  .pos{color:var(--pos)} .neg{color:var(--neg)}
- button.ghost{background:var(--glass-2);border:1px solid var(--brd-soft);color:var(--ink2);
-  border-radius:99px;padding:6px 15px;font-size:12.5px;cursor:pointer;font-family:inherit;font-weight:550}
- button.ghost:hover{border-color:var(--accent);color:var(--accent)}
+ button.ghost,a.ghost{background:var(--glass-2);border:1px solid var(--brd-soft);color:var(--ink2);
+  border-radius:99px;padding:6px 15px;font-size:12.5px;cursor:pointer;font-family:inherit;
+  font-weight:550;text-decoration:none;display:inline-block}
+ button.ghost:hover,a.ghost:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
  a.cta{display:inline-block;background:var(--accent);color:#fff;font-weight:650;
   padding:12px 26px;border-radius:14px;text-decoration:none;font-size:15px;
   box-shadow:0 8px 24px rgba(47,127,232,.35)}
@@ -162,7 +163,8 @@ async function refresh(){
   document.getElementById('best-mkt').textContent=best.pair;}
  document.getElementById('stats').innerHTML=[
   ['markets tracked',d.pairs_tracked],['live arbs now',d.opportunities.length],
-  ['arbs found today',d.arbs_today],['scans',d.scans],
+  ['arbs found today',d.arbs_today],
+  ['data points logged',(d.samples||0).toLocaleString()],
   ['scan interval',d.config.poll_seconds+'s']
  ].map(([l,v])=>`<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 }
@@ -310,6 +312,7 @@ rulebooks before trading. Not financial advice.</div>
  <label class="chk"><input type="checkbox" id="dust" checked>
   hide illiquid pairs (any side under 2¢)</label>
  <span class="muted" style="font-size:12px;margin-left:auto" id="count"></span>
+ <a class="ghost" href="/export.csv">⤓ export data (CSV)</a>
 </div>
 
 <h2>The list <small>— every tracked pair · click a column to sort</small></h2>
@@ -325,7 +328,8 @@ rulebooks before trading. Not financial advice.</div>
  <th class="num sorted" data-k="edge" title="Profit per $1 pair if both markets resolve identically">Edge</th>
  <th></th></tr></thead><tbody></tbody></table></div>
 
-<h2>Best edge over time <small>— % per $1 pair, after fees</small></h2>
+<h2>Best edge over time <small>— % per $1 pair after fees · one point per minute,
+ kept across restarts</small></h2>
 <div class="panel chartbox"><canvas id="chart"></canvas></div>
 
 <h2>Opportunity log <small>— one row per episode: when it appeared, how good it got, how long it lasted</small></h2>

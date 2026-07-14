@@ -15,7 +15,11 @@ services:
         value: 3.12.3
       # Tune the tracker (all optional):
       - key: ARB_TOP_N
-        value: "40"
+        value: "60"
+      # Durable history: paste a free hosted Postgres URL (e.g. Neon) here.
+      # Without it, history only survives sleeps — not deploys/restarts.
+      - key: DATABASE_URL
+        sync: false
       - key: ARB_POLL_SECONDS
         value: "5"
       # Full coverage is fine now that the matcher runs its inner loop in C

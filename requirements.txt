@@ -5,5 +5,6 @@ cryptography>=42.0
 flask>=3.0
 openpyxl>=3.1
 gunicorn>=21.2
+psycopg2-binary>=2.9   # only used when DATABASE_URL points at Postgres
 # Only needed for LIVE Polymarket execution:
 # py-clob-client>=0.34
