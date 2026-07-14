@@ -96,7 +96,7 @@ class Tracker:
         self.poly = PolymarketData()
         self.kalshi = KalshiData()
         self._lock = threading.Lock()
-        self._started = False
+        self._started_pid: int | None = None
         self.pairs: list[dict] = []
         self.rows: list[dict] = []
         self.history: deque[dict] = deque(maxlen=HISTORY_MAX)
@@ -366,10 +366,13 @@ class Tracker:
             time.sleep(max(2.0, POLL_SECONDS - (time.time() - t0)))
 
     def start(self) -> None:
+        """Idempotent per-process. PID-keyed so a gunicorn worker forked
+        from a preloaded master starts its own thread instead of trusting
+        the master's (threads don't survive fork)."""
         with self._lock:
-            if self._started:
+            if self._started_pid == os.getpid():
                 return
-            self._started = True
+            self._started_pid = os.getpid()
         threading.Thread(target=self.loop, daemon=True,
                          name="tracker-loop").start()
 
@@ -425,6 +428,11 @@ def healthz():
 
 
 TRACKER.start()
+
+
+@app.before_request
+def _ensure_tracker():
+    TRACKER.start()   # no-op unless this process hasn't started one yet
 
 
 def run(port: int | None = None):
