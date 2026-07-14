@@ -41,15 +41,22 @@ class PolymarketData:
         self.s = session or requests.Session()
 
     def active_markets(self, limit: int = 500) -> list[dict]:
-        """Active binary markets from Gamma, for the fuzzy matcher."""
+        """Active binary markets from Gamma, for the fuzzy matcher.
+
+        Ordered by 24h volume so the liquid markets (the ones most likely
+        to exist on Kalshi too) come first.
+        """
         out, offset = [], 0
         while len(out) < limit:
             r = self.s.get(
                 f"{GAMMA}/markets",
                 params={"active": "true", "closed": "false",
+                        "order": "volume24hr", "ascending": "false",
                         "limit": 100, "offset": offset},
                 timeout=15,
             )
+            if r.status_code == 422:   # Gamma rejects offsets past ~2000
+                break
             r.raise_for_status()
             batch = r.json()
             if not batch:
@@ -67,6 +74,21 @@ class PolymarketData:
 
     def book(self, yes_token: str, no_token: str) -> Book:
         return Book(yes_asks=self._asks(yes_token), no_asks=self._asks(no_token))
+
+    def asks_batch(self, token_ids: list[str]) -> dict[str, list[BookLevel]]:
+        """Sorted asks for many tokens via one POST /books per 25 tokens.
+        (Bigger chunks intermittently hit read timeouts on the CLOB.)"""
+        out: dict[str, list[BookLevel]] = {}
+        for i in range(0, len(token_ids), 25):
+            chunk = token_ids[i:i + 25]
+            r = self.s.post(f"{CLOB}/books",
+                            json=[{"token_id": t} for t in chunk], timeout=30)
+            r.raise_for_status()
+            for b in r.json():
+                levels = [BookLevel(float(a["price"]), float(a["size"]))
+                          for a in b.get("asks") or []]
+                out[b["asset_id"]] = sorted(levels, key=lambda l: l.price)
+        return out
 
     @staticmethod
     def tokens_from_market(m: dict) -> tuple[str, str] | None:

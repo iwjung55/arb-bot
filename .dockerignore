@@ -1,0 +1,11 @@
+.git
+arb-bot/
+venv/
+__pycache__/
+*.pyc
+trades.csv
+trades.xlsx
+snapshot.json
+candidates.yaml
+*.pem
+.env

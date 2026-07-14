@@ -46,6 +46,68 @@ class KalshiData:
                 break
         return out[:limit]
 
+    def matchable_markets(self, limit: int = 1000) -> list[dict]:
+        """Flattened per-market rows with human titles, for the fuzzy matcher.
+
+        The /markets endpoint's titles are unreliable; event titles are the
+        real market names, so fetch /events with nested markets and compose
+        `title` per market (appending yes_sub_title for multi-outcome events).
+        """
+        out, cursor = [], None
+        while len(out) < limit:
+            params = {"status": "open", "with_nested_markets": "true",
+                      "limit": 200}
+            if cursor:
+                params["cursor"] = cursor
+            r = self.s.get(f"{self.base}/events", params=params, timeout=30)
+            r.raise_for_status()
+            data = r.json()
+            for ev in data.get("events", []):
+                ev_title = ev.get("title") or ""
+                for m in ev.get("markets") or []:
+                    title = m.get("title") or ev_title
+                    if title == ev_title and m.get("yes_sub_title"):
+                        title = f"{ev_title} {m['yes_sub_title']}"
+                    out.append({"title": title, "ticker": m.get("ticker"),
+                                "close_time": m.get("close_time")})
+            cursor = data.get("cursor")
+            if not cursor:
+                break
+        return out[:limit]
+
+    def series_title(self, series_ticker: str) -> str | None:
+        """Series title, used to build exact kalshi.com market URLs
+        (/markets/<series_lower>/<slugified series title>)."""
+        r = self.s.get(f"{self.base}/series/{series_ticker}", timeout=15)
+        if r.status_code != 200:
+            return None
+        return (r.json().get("series") or {}).get("title")
+
+    def quotes(self, tickers: list[str]) -> dict[str, dict]:
+        """Best asks for many tickers in one /markets call per 100 tickers.
+
+        Cheap bulk polling: no depth (use orderbook() for that). Returns
+        {ticker: {"yes_ask": (price, None) | None, "no_ask": ...}}.
+        """
+        out: dict[str, dict] = {}
+        for i in range(0, len(tickers), 100):
+            chunk = tickers[i:i + 100]
+            r = self.s.get(f"{self.base}/markets",
+                           params={"tickers": ",".join(chunk),
+                                   "limit": len(chunk)}, timeout=15)
+            r.raise_for_status()
+            for m in r.json().get("markets", []):
+                def ask(dollars_key, cents_key):
+                    v = m.get(dollars_key)
+                    p = float(v) if v not in (None, "") else (
+                        m[cents_key] / 100 if m.get(cents_key) else None)
+                    return (p, None) if p and 0 < p <= 1 else None
+                out[m["ticker"]] = {
+                    "yes_ask": ask("yes_ask_dollars", "yes_ask"),
+                    "no_ask": ask("no_ask_dollars", "no_ask"),
+                }
+        return out
+
     def orderbook(self, ticker: str) -> dict:
         """Returns effective best asks in dollars for YES and NO.
 
@@ -55,17 +117,23 @@ class KalshiData:
         """
         r = self.s.get(f"{self.base}/markets/{ticker}/orderbook", timeout=15)
         r.raise_for_status()
-        ob = r.json().get("orderbook", {}) or {}
-        yes_bids = ob.get("yes") or []   # [[price_cents, qty], ...]
-        no_bids = ob.get("no") or []
+        data = r.json()
+        fp = data.get("orderbook_fp") or {}
+        if fp:  # newer format: [["0.0100", "1600450.00"], ...] dollars
+            yes_bids = [(float(p), float(q)) for p, q in fp.get("yes_dollars") or []]
+            no_bids = [(float(p), float(q)) for p, q in fp.get("no_dollars") or []]
+        else:   # legacy format: [[price_cents, qty], ...]
+            ob = data.get("orderbook") or {}
+            yes_bids = [(c / 100, q) for c, q in ob.get("yes") or []]
+            no_bids = [(c / 100, q) for c, q in ob.get("no") or []]
 
         def best(bids):
             return max(bids, key=lambda x: x[0]) if bids else None
 
         by, bn = best(yes_bids), best(no_bids)
         return {
-            "yes_ask": ((100 - bn[0]) / 100, bn[1]) if bn else None,
-            "no_ask": ((100 - by[0]) / 100, by[1]) if by else None,
+            "yes_ask": (round(1 - bn[0], 4), bn[1]) if bn else None,
+            "no_ask": (round(1 - by[0], 4), by[1]) if by else None,
         }
 
 

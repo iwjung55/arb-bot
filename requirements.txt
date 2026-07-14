@@ -4,5 +4,6 @@ rapidfuzz>=3.0
 cryptography>=42.0
 flask>=3.0
 openpyxl>=3.1
+gunicorn>=21.2
 # Only needed for LIVE Polymarket execution:
 # py-clob-client>=0.34

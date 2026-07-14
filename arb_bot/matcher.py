@@ -18,6 +18,44 @@ def _norm(s: str) -> str:
     return " ".join((s or "").lower().replace("?", "").split())
 
 
+STOP_TOKENS = {"will", "the", "a", "an", "in", "of", "be", "to", "win",
+               "wins", "winner", "next", "by", "before", "on", "at", "for"}
+
+
+def _content_tokens(s: str) -> set[str]:
+    return {w for w in _norm(s).split()
+            if w not in STOP_TOKENS and len(w) > 1 and not w.isdigit()}
+
+
+def title_conflict(a: str, b: str) -> bool:
+    """True when both titles contain distinct content words with no fuzzy
+    counterpart on the other side — e.g. two different people's names.
+    Guards against high token_sort scores on 'Will X be PM of Israel' vs
+    'Will Y be PM of Israel' (shared scaffolding, different subject)."""
+    ta, tb = _content_tokens(a), _content_tokens(b)
+    ra, rb = ta - tb, tb - ta
+    if not ra or not rb:
+        return False
+
+    def same_word(x, y):
+        # spelling variants (eizenkot/eisenkot) OR shared stem >= 5 chars
+        # (nomination/nominee) — but not different names (benjamin/bennett)
+        if fuzz.ratio(x, y) >= 80:
+            return True
+        n = 0
+        for cx, cy in zip(x, y):
+            if cx != cy:
+                break
+            n += 1
+        return n >= 5
+
+    def matched(x, pool):
+        return any(same_word(x, y) for y in pool)
+
+    return not (all(matched(x, rb) for x in ra)
+                and all(matched(y, ra) for y in rb))
+
+
 def find_candidates(poly_markets: list[dict], kalshi_markets: list[dict],
                     threshold: int) -> list[dict]:
     kalshi_titles = [(_norm(m.get("title", "")), m) for m in kalshi_markets]
@@ -28,7 +66,9 @@ def find_candidates(poly_markets: list[dict], kalshi_markets: list[dict],
             continue
         best_score, best_m = 0, None
         for kt, km in kalshi_titles:
-            score = fuzz.token_set_ratio(q, kt)
+            # token_sort (not token_set): subset titles like "X wins" vs
+            # "X qualifies for the runoff" must not score as equivalents.
+            score = fuzz.token_sort_ratio(q, kt)
             if score > best_score:
                 best_score, best_m = score, km
         if best_m is not None and best_score >= threshold:
