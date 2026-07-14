@@ -7,25 +7,29 @@ for contrast/CVD on the light surface.
 
 STYLE = """<style>
  :root{
-  --ink:#0c1c34; --ink2:#33507c; --ink3:#5c77a3;
-  --accent:#2f7fe8; --accent-soft:rgba(47,127,232,.12);
-  --pos:#0b8f63; --neg:#c94550; --warn:#996e1a;
-  --glass:rgba(255,255,255,.44); --glass-2:rgba(255,255,255,.60);
-  --brd:rgba(70,115,190,.42); --brd-soft:rgba(70,115,190,.26);
+  --ink:#eef3fb; --ink2:#a9b7d0; --ink3:#66748f;
+  --accent:#79b8ff; --accent-deep:#4f97ee; --accent-soft:rgba(121,184,255,.12);
+  --pos:#3ddc97; --neg:#ff8a93; --warn:#e6b45c;
+  --glass:rgba(255,255,255,.055); --glass-2:rgba(255,255,255,.095);
+  --brd:rgba(255,255,255,.12); --brd-soft:rgba(255,255,255,.07);
  }
  *{box-sizing:border-box}
  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:var(--ink);
-  background:linear-gradient(160deg,#dce7f8 0%,#b7cdf0 45%,#9cb9e8 100%);
+  background:
+   radial-gradient(1100px 700px at 85% -10%, rgba(37,72,138,.55) 0%, transparent 60%),
+   radial-gradient(900px 650px at -15% 110%, rgba(24,52,104,.5) 0%, transparent 55%),
+   linear-gradient(180deg,#080d18 0%,#05080f 100%);
+  background-attachment:fixed;
   min-height:100vh;-webkit-font-smoothing:antialiased}
- .blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.55;z-index:-1;pointer-events:none}
- .b1{width:520px;height:520px;background:#7fa6e6;top:-160px;right:-120px}
- .b2{width:420px;height:420px;background:#a9c6f4;bottom:-140px;left:-100px}
+ .blob{position:fixed;border-radius:50%;filter:blur(110px);opacity:.5;z-index:-1;pointer-events:none}
+ .b1{width:560px;height:560px;background:#1c3d78;top:-180px;right:-130px}
+ .b2{width:460px;height:460px;background:#251d5e;bottom:-160px;left:-110px}
  .wrap{max-width:1120px;margin:0 auto;padding:0 24px 72px}
  /* nav */
  nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:20px 0 30px;
-  background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);
+  background:var(--glass);backdrop-filter:blur(24px) saturate(1.4);
   border:1px solid var(--brd);border-radius:18px;padding:12px 20px;
-  box-shadow:0 8px 32px rgba(30,75,155,.18)}
+  box-shadow:0 18px 50px rgba(2,6,16,.45), inset 0 1px 0 rgba(255,255,255,.10)}
  .brand{font-size:17px;font-weight:750;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
  .brand em{font-style:normal;color:var(--accent)}
  .brand small{font-size:11px;font-weight:550;color:var(--ink3);margin-left:8px;letter-spacing:0}
@@ -43,26 +47,30 @@ STYLE = """<style>
  .updated.stale .dot{background:var(--warn);animation:none}
  .dot.err{background:var(--neg);animation:none}
  /* panels + type */
- .panel{background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);
-  border:1px solid var(--brd);border-radius:20px;
-  box-shadow:0 8px 32px rgba(30,75,155,.18)}
- h2{font-size:11.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;
-    letter-spacing:.14em;margin:40px 0 14px}
+ .panel{background:var(--glass);backdrop-filter:blur(24px) saturate(1.4);
+  border:1px solid var(--brd);border-radius:22px;
+  box-shadow:0 24px 60px rgba(2,6,16,.5), inset 0 1px 0 rgba(255,255,255,.10)}
+ h2{font-size:10.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;
+    letter-spacing:.2em;margin:44px 0 14px}
  h2 small{text-transform:none;letter-spacing:0;font-weight:450;color:var(--ink3)}
  a{color:var(--accent)} .muted{color:var(--ink3)}
  .pos{color:var(--pos)} .neg{color:var(--neg)}
- button.ghost,a.ghost{background:var(--glass-2);border:1px solid var(--brd-soft);color:var(--ink2);
+ button.ghost,a.ghost{background:var(--glass-2);border:1px solid var(--brd);color:var(--ink2);
   border-radius:99px;padding:6px 15px;font-size:12.5px;cursor:pointer;font-family:inherit;
-  font-weight:550;text-decoration:none;display:inline-block}
- button.ghost:hover,a.ghost:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
- a.cta{display:inline-block;background:var(--accent);color:#fff;font-weight:650;
-  padding:12px 26px;border-radius:14px;text-decoration:none;font-size:15px;
-  box-shadow:0 8px 24px rgba(47,127,232,.35)}
- a.cta:hover{background:#2569c4}
- a.cta.sub{background:var(--glass-2);color:var(--accent);border:1px solid var(--brd);box-shadow:none}
- .caution{font-size:12.5px;color:var(--warn);border:1px solid rgba(153,110,26,.32);
+  font-weight:550;text-decoration:none;display:inline-block;transition:all .18s ease}
+ button.ghost:hover,a.ghost:hover{border-color:var(--accent);color:var(--accent);
+  text-decoration:none;box-shadow:0 0 20px rgba(121,184,255,.18)}
+ a.cta{display:inline-block;background:linear-gradient(180deg,#5aa2f7,#2f6fd4);color:#fff;
+  font-weight:650;padding:12px 26px;border-radius:14px;text-decoration:none;font-size:15px;
+  box-shadow:0 12px 32px rgba(63,130,230,.4), inset 0 1px 0 rgba(255,255,255,.25);
+  transition:all .18s ease}
+ a.cta:hover{transform:translateY(-1px);
+  box-shadow:0 16px 40px rgba(63,130,230,.5), inset 0 1px 0 rgba(255,255,255,.25)}
+ a.cta.sub{background:var(--glass-2);color:var(--accent);border:1px solid var(--brd);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+ .caution{font-size:12.5px;color:var(--warn);border:1px solid rgba(230,180,92,.28);
   border-radius:14px;padding:10px 16px;margin:0 0 8px;line-height:1.55;
-  background:rgba(255,244,214,.50);backdrop-filter:blur(12px)}
+  background:rgba(230,180,92,.07);backdrop-filter:blur(12px)}
  footer{color:var(--ink3);font-size:12.5px;line-height:1.7;margin-top:56px;
   border-top:1px solid var(--brd-soft);padding-top:18px}
 </style>"""
@@ -78,6 +86,8 @@ HOME = """<!doctype html><html><head><meta charset="utf-8">
  .heroCard{padding:30px;text-align:center}
  .heroCard .lbl{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
  .heroCard .big{font-size:56px;font-weight:750;letter-spacing:-.03em;margin:8px 0 2px}
+ .heroCard .big.pos{text-shadow:0 0 36px rgba(61,220,151,.4)}
+ .heroCard .big.neg{text-shadow:0 0 36px rgba(255,138,147,.35)}
  .heroCard .mkt{font-size:13.5px;color:var(--ink2);line-height:1.5;min-height:40px}
  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
  .step{padding:24px}
@@ -177,16 +187,21 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 """ + STYLE + """<style>
  .top3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
- .op{padding:22px;position:relative;display:flex;flex-direction:column;gap:9px}
- .op.first{border-color:rgba(47,127,232,.55);box-shadow:0 12px 40px rgba(47,127,232,.20)}
- .op .rank{position:absolute;top:16px;right:20px;font-size:24px;font-weight:750;opacity:.13}
+ .op{padding:24px;position:relative;display:flex;flex-direction:column;gap:10px;
+  transition:transform .25s ease, box-shadow .25s ease}
+ .op:hover{transform:translateY(-3px);
+  box-shadow:0 32px 70px rgba(2,6,16,.6), inset 0 1px 0 rgba(255,255,255,.10)}
+ .op.first{border-color:rgba(121,184,255,.4);
+  box-shadow:0 24px 60px rgba(41,98,192,.28), inset 0 1px 0 rgba(255,255,255,.14)}
+ .op .rank{position:absolute;top:14px;right:20px;font-size:30px;font-weight:750;opacity:.10}
  .op .edgeRow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
- .op .edge{font-size:36px;font-weight:750;letter-spacing:-.03em;line-height:1}
+ .op .edge{font-size:38px;font-weight:750;letter-spacing:-.03em;line-height:1;
+  text-shadow:0 0 28px rgba(61,220,151,.35)}
  .chip{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums;
      border:1px solid var(--brd-soft);border-radius:99px;padding:2px 9px;background:var(--glass-2)}
- .chip.warn{color:var(--warn);border-color:rgba(153,110,26,.4)}
- .flag{font-size:11.5px;color:var(--warn);background:rgba(255,244,214,.5);
-  border:1px solid rgba(153,110,26,.3);border-radius:9px;padding:6px 10px;line-height:1.5}
+ .chip.warn{color:var(--warn);border-color:rgba(230,180,92,.4)}
+ .flag{font-size:11.5px;color:var(--warn);background:rgba(230,180,92,.07);
+  border:1px solid rgba(230,180,92,.25);border-radius:10px;padding:6px 10px;line-height:1.5}
  .op .name{font-size:14px;line-height:1.45;font-weight:550;min-height:40px}
  .legs{display:flex;flex-direction:column;gap:6px}
  .leg{display:flex;align-items:center;gap:9px;background:var(--glass-2);
@@ -195,12 +210,12 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   display:flex;align-items:center;justify-content:center;font-weight:750;font-size:11.5px;flex:none}
  .leg a{margin-left:auto;font-weight:650;font-size:12.5px;text-decoration:none;white-space:nowrap}
  .leg b{font-variant-numeric:tabular-nums}
- .leg.payout{border-color:rgba(11,158,109,.35);background:rgba(214,244,232,.5)}
+ .leg.payout{border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.07)}
  .op .foot{font-size:12px;color:var(--ink2);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
  .op .foot button{margin-left:auto}
  .badge{font-size:10.5px;color:var(--ink2);border:1px solid var(--brd-soft);cursor:pointer;
   border-radius:99px;padding:2px 9px;background:var(--glass-2);white-space:nowrap;font-weight:600}
- .badge.ver{color:var(--pos);border-color:rgba(11,158,109,.35)}
+ .badge.ver{color:var(--pos);border-color:rgba(61,220,151,.3)}
  .badge:hover{border-color:var(--accent);color:var(--accent)}
  .vdetail{display:none;font-size:12px;line-height:1.6;background:var(--glass-2);
   border:1px solid var(--brd-soft);border-radius:11px;padding:10px 12px;color:var(--ink2)}
@@ -219,7 +234,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .seg{display:flex;border:1px solid var(--brd-soft);border-radius:99px;overflow:hidden;background:var(--glass-2)}
  .seg button{background:none;border:none;padding:7px 14px;font-size:12.5px;font-weight:650;
   color:var(--ink2);cursor:pointer;font-family:inherit}
- .seg button.on{background:var(--accent);color:#fff}
+ .seg button.on{background:linear-gradient(180deg,#5aa2f7,#2f6fd4);color:#fff}
  .stakeIn{width:74px;background:var(--glass-2);border:1px solid var(--brd-soft);border-radius:99px;
   padding:7px 12px;font-size:12.5px;font-family:inherit;color:var(--ink);outline:none}
  .stakeIn:focus{border-color:var(--accent)}
@@ -244,8 +259,8 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   color:var(--ink2);font-variant-numeric:tabular-nums}
  td.q{white-space:normal;min-width:220px;color:var(--ink);font-weight:550}
  td.num,th.num{text-align:right}
- tr:hover td{background:rgba(47,127,232,.04)}
- @keyframes flashbg{from{background:rgba(47,127,232,.16)}to{background:transparent}}
+ tr:hover td{background:rgba(121,184,255,.05)}
+ @keyframes flashbg{from{background:rgba(121,184,255,.14)}to{background:transparent}}
  tr.flash td{animation:flashbg 1.2s ease-out}
  .chartbox{height:210px;padding:18px}
  details{font-size:13.5px;color:var(--ink2);line-height:1.65;margin:14px 0 0}
@@ -543,18 +558,18 @@ async function refresh(){
  d.opportunities.forEach(notify);
  const pts=d.edge_series.map(p=>({x:p.t,y:p.edge}));
  if(!chart){chart=new Chart(document.getElementById('chart'),{type:'line',
-  data:{datasets:[{label:'best edge',data:pts,borderColor:'#2a78d6',borderWidth:2,
-   pointRadius:0,pointHitRadius:8,backgroundColor:'rgba(42,120,214,.08)',
+  data:{datasets:[{label:'best edge',data:pts,borderColor:'#4f97ee',borderWidth:2,
+   pointRadius:0,pointHitRadius:8,backgroundColor:'rgba(79,151,238,.10)',
    fill:true,tension:.35,spanGaps:true}]},
   options:{maintainAspectRatio:false,animation:false,
    parsing:{xAxisKey:'x',yAxisKey:'y'},interaction:{mode:'index',intersect:false},
-   scales:{x:{ticks:{color:'#5c77a3',maxTicksLimit:10,font:{size:10}},grid:{display:false},
-    border:{color:'rgba(70,115,190,.42)'}},
-    y:{ticks:{color:'#5c77a3',font:{size:10},callback:v=>v+'%'},
-     grid:{color:'rgba(70,115,190,.18)'},border:{display:false}}},
+   scales:{x:{ticks:{color:'#66748f',maxTicksLimit:10,font:{size:10}},grid:{display:false},
+    border:{color:'rgba(255,255,255,.14)'}},
+    y:{ticks:{color:'#66748f',font:{size:10},callback:v=>v+'%'},
+     grid:{color:'rgba(255,255,255,.05)'},border:{display:false}}},
    plugins:{legend:{display:false},
-    tooltip:{backgroundColor:'#ffffff',borderColor:'rgba(70,115,190,.5)',borderWidth:1,
-     titleColor:'#33507c',bodyColor:'#0c1c34',padding:10,displayColors:false,
+    tooltip:{backgroundColor:'#0d1526',borderColor:'rgba(255,255,255,.16)',borderWidth:1,
+     titleColor:'#a9b7d0',bodyColor:'#eef3fb',padding:10,displayColors:false,
      callbacks:{label:c=>'best edge '+c.parsed.y+'%'}}}}});}
  else{chart.data.datasets[0].data=pts;chart.update('none')}
 }
