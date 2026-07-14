@@ -39,6 +39,10 @@ class Book:
 class PolymarketData:
     def __init__(self, session: requests.Session | None = None):
         self.s = session or requests.Session()
+        # Default python-requests UA gets deprioritized/challenged by some
+        # CDNs, especially from datacenter IPs (cloud hosts).
+        self.s.headers.update({"User-Agent":
+            "arbbot/1.0 (+https://github.com/iwjung55/arb-bot)"})
 
     def active_markets(self, limit: int = 500) -> list[dict]:
         """Active binary markets from Gamma, for the fuzzy matcher.
@@ -48,16 +52,23 @@ class PolymarketData:
         """
         out, offset = [], 0
         while len(out) < limit:
-            r = self.s.get(
-                f"{GAMMA}/markets",
-                params={"active": "true", "closed": "false",
-                        "order": "volume24hr", "ascending": "false",
-                        "limit": 100, "offset": offset},
-                timeout=15,
-            )
-            if r.status_code == 422:   # Gamma rejects offsets past ~2000
+            try:
+                r = self.s.get(
+                    f"{GAMMA}/markets",
+                    params={"active": "true", "closed": "false",
+                            "order": "volume24hr", "ascending": "false",
+                            "limit": 100, "offset": offset},
+                    timeout=15,
+                )
+                if r.status_code == 422:  # Gamma rejects offsets past ~2000
+                    break
+                r.raise_for_status()
+            except requests.RequestException as e:
+                # Partial results beat an all-or-nothing failure loop on
+                # hosts whose requests get throttled.
+                log.warning("Gamma page failed at offset %d (%s) — "
+                            "using %d markets", offset, e, len(out))
                 break
-            r.raise_for_status()
             batch = r.json()
             if not batch:
                 break

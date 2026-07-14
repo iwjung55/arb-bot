@@ -30,6 +30,8 @@ class KalshiData:
                  session: requests.Session | None = None):
         self.base = base + API_PREFIX
         self.s = session or requests.Session()
+        self.s.headers.update({"User-Agent":
+            "arbbot/1.0 (+https://github.com/iwjung55/arb-bot)"})
 
     def active_markets(self, limit: int = 1000) -> list[dict]:
         out, cursor = [], None
@@ -59,8 +61,14 @@ class KalshiData:
                       "limit": 200}
             if cursor:
                 params["cursor"] = cursor
-            r = self.s.get(f"{self.base}/events", params=params, timeout=30)
-            r.raise_for_status()
+            try:
+                r = self.s.get(f"{self.base}/events", params=params,
+                               timeout=15)
+                r.raise_for_status()
+            except requests.RequestException as e:
+                log.warning("Kalshi events page failed (%s) — using %d "
+                            "markets", e, len(out))
+                break
             data = r.json()
             for ev in data.get("events", []):
                 ev_title = ev.get("title") or ""

@@ -108,6 +108,8 @@ class Tracker:
         self.status = "starting"
         self._episodes: dict[str, dict] = {}   # opp key -> live history entry
         self._series_slugs: dict[str, str] = {}
+        self._discoveries = 0
+        self.debug: dict = {}   # timings + last error, exposed on /healthz
 
     # ---------- discovery ----------
 
@@ -143,10 +145,20 @@ class Tracker:
 
     def discover(self) -> None:
         self.status = "discovering markets"
-        log.info("Discovery: fetching active markets on both platforms...")
-        poly_markets = self.poly.active_markets(POLY_LIMIT)  # Gamma caps ~2000
-        kalshi_markets = self.kalshi.matchable_markets(KALSHI_LIMIT)
+        # First pass small so a fresh boot has pairs within seconds; full
+        # depth on subsequent refreshes.
+        first = self._discoveries == 0
+        poly_n = min(POLY_LIMIT, 500) if first else POLY_LIMIT
+        kalshi_n = min(KALSHI_LIMIT, 2000) if first else KALSHI_LIMIT
+        log.info("Discovery: fetching %dx%d markets...", poly_n, kalshi_n)
+        t0 = time.time()
+        poly_markets = self.poly.active_markets(poly_n)  # Gamma caps ~2000
+        kalshi_markets = self.kalshi.matchable_markets(kalshi_n)
+        t1 = time.time()
         cands = find_candidates(poly_markets, kalshi_markets, SIMILARITY)
+        self.debug.update(fetch_s=round(t1 - t0, 1),
+                          match_s=round(time.time() - t1, 1),
+                          poly_n=len(poly_markets), kalshi_n=len(kalshi_markets))
         by_slug = {m.get("slug"): m for m in poly_markets}
 
         n_confirmed = len(_confirmed_pairs())
@@ -189,6 +201,7 @@ class Tracker:
             self.pairs = pairs
             self.last_discovery = time.time()
             self.discovery_at = _now()
+            self._discoveries += 1
         log.info("Discovery: tracking %d pair(s)", len(pairs))
 
     # ---------- scanning ----------
@@ -262,10 +275,12 @@ class Tracker:
             f"**{i + 1}.** Buy **{l['side']}** on {l['platform']} @ "
             f"${l['price']:.3f} — [open]({l['url']})"
             for i, l in enumerate(r.get("legs") or []))
+        cap = (r["depth"] or 0) * r["edge"]
         payload = {"embeds": [{
             "title": f"Arb +{r['edge'] * 100:.2f}% — {r['pair'][:230]}",
             "description": f"{legs}\nCost **${r['cost']:.3f}** per $1 payout "
-                           f"· depth {r['depth']}",
+                           f"· depth {r['depth']} "
+                           f"· up to **${cap:.2f}** extractable at top of book",
             "color": 0x2F7FE8,
         }]}
         try:
@@ -333,19 +348,21 @@ class Tracker:
 
     def loop(self) -> None:
         while True:
-            retry = 300 if not self.pairs else DISCOVERY_MINUTES * 60
+            retry = 60 if not self.pairs else DISCOVERY_MINUTES * 60
             try:
                 if time.time() - self.last_discovery > retry:
                     self.discover()
-            except Exception:
+            except Exception as e:
                 log.exception("Discovery failed (retrying next cycle)")
                 self.status = "discovery error (retrying)"
+                self.debug["last_error"] = repr(e)[:300]
             t0 = time.time()
             try:
                 self.scan()
-            except Exception:
+            except Exception as e:
                 log.exception("Scan failed")
                 self.status = "scan error (retrying)"
+                self.debug["last_error"] = repr(e)[:300]
             time.sleep(max(2.0, POLL_SECONDS - (time.time() - t0)))
 
     def start(self) -> None:
@@ -375,6 +392,7 @@ class Tracker:
                 "config": {"poll_seconds": POLL_SECONDS, "top_n": TOP_N,
                            "similarity": SIMILARITY,
                            "min_edge_pct": MIN_EDGE * 100,
+                           "slippage": SLIPPAGE,
                            "discord": bool(DISCORD_WEBHOOK)},
             }
 
@@ -402,7 +420,8 @@ def state():
 def healthz():
     return {"ok": True, "status": TRACKER.status, "scans": TRACKER.scans,
             "pairs": len(TRACKER.pairs), "last_scan": TRACKER.last_scan,
-            "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7]}
+            "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7],
+            "debug": TRACKER.debug}
 
 
 TRACKER.start()

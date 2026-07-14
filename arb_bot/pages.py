@@ -182,6 +182,9 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .op .edge{font-size:36px;font-weight:750;letter-spacing:-.03em;line-height:1}
  .chip{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums;
      border:1px solid var(--brd-soft);border-radius:99px;padding:2px 9px;background:var(--glass-2)}
+ .chip.warn{color:var(--warn);border-color:rgba(153,110,26,.4)}
+ .flag{font-size:11.5px;color:var(--warn);background:rgba(255,244,214,.5);
+  border:1px solid rgba(153,110,26,.3);border-radius:9px;padding:6px 10px;line-height:1.5}
  .op .name{font-size:14px;line-height:1.45;font-weight:550;min-height:40px}
  .legs{display:flex;flex-direction:column;gap:6px}
  .leg{display:flex;align-items:center;gap:9px;background:var(--glass-2);
@@ -282,8 +285,11 @@ rulebooks before trading. Not financial advice.</div>
  at resolution — <i>if both markets resolve identically</i>. “Cost/$1” is the all-in
  price of both legs including Kalshi's taker fee and a slippage buffer; anything
  under $1.000 is an <b>edge</b> (profit). “Depth” is how many contracts the thinner
- side can fill at that price. Real edges are rare and usually vanish in seconds —
- the “live for” timer tells you how fresh one is.</div>
+ side can fill at that price, and “up to $X extractable” is depth × edge — the most
+ the top of the book can actually pay you, which matters more than the percentage.
+ Real edges are rare and vanish in seconds; the “live for” timer tells you how fresh
+ one is, and a big edge that sits around for half an hour is usually a resolution
+ mismatch wearing an arb costume, not free money.</div>
 </details>
 
 <h2 style="margin-bottom:8px">Top money-makers right now</h2>
@@ -402,13 +408,24 @@ function planText(r){
 
 function topCard(r,i){
  const ci=closesIn(r);
+ const liveMs=r.since?Date.now()-Date.parse(r.since):0;
+ const bookUsd=r.depth!==null&&r.cost!==null?r.depth*r.cost:null;
+ const cap=r.depth!==null?r.depth*r.edge:null;
+ const flags=[];
+ if(bookUsd!==null&&bookUsd<25)flags.push(
+  '⚠ thin book (~$'+bookUsd.toFixed(0)+' on the small side) — edges this size are usually stale quotes that vanish or fill you when you\\'re already wrong');
+ if(liveMs>30*60*1000&&r.edge>0.02)flags.push(
+  '⚠ this edge has sat unclaimed for '+durTxt(liveMs)+' — real mispricings get taken in seconds; double-check the two markets actually resolve identically');
  return `<div class="panel op${i===0?' first':''}" data-pair="${esc(r.pair)}"><div class="rank">${i+1}</div>
   <div class="edgeRow"><span class="edge pos">+${(r.edge*100).toFixed(2)}%</span>
    ${r.since?`<span class="chip" data-since="${esc(r.since)}">live</span>`:''}
-   ${ci!==null?`<span class="chip">closes in ${durTxt(ci)}</span>`:''}</div>
+   ${ci!==null?`<span class="chip${ci<3600e3?' warn':''}">closes in ${durTxt(ci)}${ci<3600e3?' ⚠':''}</span>`:''}</div>
   <div class="name">${esc(r.pair)}</div>
   <div class="legs">${(r.legs||[]).map(legRow).join('')}${payoutRow(r)}</div>
-  <div class="foot">${badge(r)} · depth ${r.depth??'–'} · cost $${f(r.cost)}
+  ${flags.map(t=>`<div class="flag">${t}</div>`).join('')}
+  <div class="foot">${badge(r)}
+   · up to <b>$${cap===null?'–':cap.toFixed(2)}</b> extractable at top of book
+   · cost $${f(r.cost)} <span class="muted">(incl. $${f(r.fee)} fee + $${f(D?.config?.slippage)} slip)</span>
    <button class="ghost copy" data-pair="${esc(r.pair)}">copy plan</button></div>
   <div class="vdetail${openV.has(r.pair)?' open':''}"><b>Polymarket asks:</b> ${esc(r.pair)}<br>
    <b>Kalshi asks:</b> ${esc(r.kalshi_title||'–')}<br>
