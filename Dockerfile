@@ -6,4 +6,4 @@ COPY arb_bot ./arb_bot
 COPY config.yaml .
 ENV PORT=8080
 EXPOSE 8080
-CMD ["sh", "-c", "gunicorn -w 1 --threads 8 -b 0.0.0.0:${PORT} arb_bot.server:app"]
+CMD ["sh", "-c", "gunicorn -w 1 --threads 8 --timeout 300 -b 0.0.0.0:${PORT} arb_bot.server:app"]

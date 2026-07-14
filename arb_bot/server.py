@@ -47,6 +47,10 @@ SIMILARITY = int(os.environ.get("ARB_SIMILARITY", 80))
 MIN_EDGE = float(os.environ.get("ARB_MIN_EDGE", 0.005))
 SLIPPAGE = float(os.environ.get("ARB_SLIPPAGE_BUFFER", 0.005))
 CONFIG_PATH = os.environ.get("ARB_CONFIG", "config.yaml")
+# Discovery workload. Lower these on small cloud instances (0.1 vCPU):
+# the fuzzy match is O(poly x kalshi) and can take minutes there.
+POLY_LIMIT = int(os.environ.get("ARB_POLY_LIMIT", 2000))
+KALSHI_LIMIT = int(os.environ.get("ARB_KALSHI_LIMIT", 8000))
 HISTORY_MAX = int(os.environ.get("ARB_HISTORY_MAX", 300))
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
 EPISODE_GAP = 300  # secs an edge may vanish before its episode is closed
@@ -140,8 +144,8 @@ class Tracker:
     def discover(self) -> None:
         self.status = "discovering markets"
         log.info("Discovery: fetching active markets on both platforms...")
-        poly_markets = self.poly.active_markets(2000)   # Gamma caps ~2000
-        kalshi_markets = self.kalshi.matchable_markets(8000)
+        poly_markets = self.poly.active_markets(POLY_LIMIT)  # Gamma caps ~2000
+        kalshi_markets = self.kalshi.matchable_markets(KALSHI_LIMIT)
         cands = find_candidates(poly_markets, kalshi_markets, SIMILARITY)
         by_slug = {m.get("slug"): m for m in poly_markets}
 

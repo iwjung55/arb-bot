@@ -6,14 +6,21 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn -w 1 --threads 8 -b 0.0.0.0:$PORT arb_bot.server:app
+    # --timeout 300: discovery pegs the small CPU for minutes; the default
+    # 30s timeout kills the worker mid-discovery in an endless restart loop.
+    startCommand: gunicorn -w 1 --threads 8 --timeout 300 -b 0.0.0.0:$PORT arb_bot.server:app
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.3
       # Tune the tracker (all optional):
       - key: ARB_POLL_SECONDS
-        value: "5"
+        value: "10"
+      # Free tier is ~0.1 vCPU — keep the fuzzy-match workload small:
+      - key: ARB_POLY_LIMIT
+        value: "800"
+      - key: ARB_KALSHI_LIMIT
+        value: "3000"
       - key: ARB_TOP_N
         value: "20"
       - key: ARB_SIMILARITY
