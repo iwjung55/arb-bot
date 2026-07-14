@@ -400,7 +400,9 @@ def state():
 
 @app.route("/healthz")
 def healthz():
-    return {"ok": True, "status": TRACKER.status, "scans": TRACKER.scans}
+    return {"ok": True, "status": TRACKER.status, "scans": TRACKER.scans,
+            "pairs": len(TRACKER.pairs), "last_scan": TRACKER.last_scan,
+            "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7]}
 
 
 TRACKER.start()
