@@ -509,8 +509,15 @@ def dashboard():
     return DASHBOARD
 
 
+_prewarmed = False
+
+
 @app.route("/models")
 def models_page():
+    global _prewarmed
+    if not _prewarmed:      # warm club-history cache on first visit
+        _prewarmed = True
+        pmodels.prewarm()
     return MODELS
 
 

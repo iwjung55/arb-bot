@@ -648,7 +648,7 @@ MODELS = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Models — ArbBot</title>
 """ + STYLE + """<style>
- .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+ .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:16px}
  .mcard{padding:24px;display:flex;flex-direction:column;gap:12px}
  .mcard h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em}
  .mcard .src{font-size:11.5px;color:var(--ink3)}
@@ -675,6 +675,20 @@ MODELS = """<!doctype html><html><head><meta charset="utf-8">
   padding-top:10px}
  .mcard.dim{opacity:.65}
  .err{font-size:12.5px;color:var(--warn)}
+ /* metric breakdown */
+ .brk{border-top:1px solid var(--brd-soft);padding-top:8px;display:flex;
+  flex-direction:column;gap:5px}
+ .brk .cap{font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;
+  letter-spacing:.12em;padding-bottom:2px}
+ .mrow{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--ink2)}
+ .mrow .mn{width:132px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mrow .mv{flex:1;min-width:0;text-align:right;color:var(--ink3);
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mrow .mbar{width:52px;height:5px;border-radius:99px;background:rgba(255,255,255,.07);
+  overflow:hidden;flex:none}
+ .mrow .mbar i{display:block;height:100%;background:linear-gradient(90deg,#2f6fd4,#79b8ff)}
+ .mrow .mp{width:34px;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;flex:none}
+ .mrow .mw{width:32px;text-align:right;color:var(--ink3);font-size:10px;flex:none}
 </style></head><body>
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
@@ -695,7 +709,8 @@ starting point, not an edge. Not betting advice.</div>
   <div class="selRow"><label>home</label><select class="sel" id="soccer-h"></select></div>
   <div class="selRow"><label>away</label><select class="sel" id="soccer-a"></select></div>
   <div class="res" id="soccer-res"><span class="muted">loading ratings…</span></div>
-  <div class="meth" id="soccer-meth">Elo win expectancy with +65 home advantage;
+  <div class="meth" id="soccer-meth">Elo win expectancy with +65 home advantage,
+   blended with momentum, 1-year trajectory, peak form and division level;
    draw share from World Football Elo's empirical curve.</div>
  </div>
  <div class="panel mcard" id="c-mlb">
@@ -743,12 +758,21 @@ can be scored against reality.</footer>
 </div>
 <script>
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function bars(el,labels,probs){
+function bars(el,labels,probs,metrics){
  const win=probs.indexOf(Math.max(...probs));
- el.innerHTML=labels.map((l,i)=>`<div class="rRow${i===win?' win':''}">
+ let html=labels.map((l,i)=>`<div class="rRow${i===win?' win':''}">
   <span class="nm" title="${esc(l)}">${esc(l)}</span>
   <div class="pbar"><div class="fill" style="width:${(probs[i]*100).toFixed(1)}%"></div></div>
   <span class="pc">${(probs[i]*100).toFixed(0)}%</span></div>`).join('');
+ if(metrics&&metrics.length){
+  html+=`<div class="brk"><div class="cap">metric breakdown — home win share · weight</div>`+
+   metrics.map(m=>`<div class="mrow"><span class="mn" title="${esc(m.name)}">${esc(m.name)}</span>
+    <span class="mv" title="${esc(m.home)} vs ${esc(m.away)}">${esc(m.home)} · ${esc(m.away)}</span>
+    <div class="mbar"><i style="width:${(m.p*100).toFixed(0)}%"></i></div>
+    <span class="mp">${(m.p*100).toFixed(0)}%</span>
+    <span class="mw">×${m.w.toFixed(2).replace('0.','.')}</span></div>`).join('')+`</div>`;
+ }
+ el.innerHTML=html;
 }
 async function predict(sport){
  const h=document.getElementById(sport+'-h').value;
@@ -759,8 +783,8 @@ async function predict(sport){
  try{
   const d=await(await fetch(`/api/predict?sport=${sport}&home=${encodeURIComponent(h)}&away=${encodeURIComponent(a)}`)).json();
   if(d.error){res.innerHTML=`<span class="err">${esc(d.error)}</span>`;return}
-  bars(res,d.labels,d.probs);
-  document.getElementById(sport+'-meth').textContent=d.method+' · '+d.inputs;
+  bars(res,d.labels,d.probs,d.metrics);
+  document.getElementById(sport+'-meth').textContent=d.method;
  }catch(e){res.innerHTML='<span class="err">prediction failed — try again</span>'}
 }
 function fill(sport,teams,d1,d2){
