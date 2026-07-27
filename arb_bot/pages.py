@@ -7,11 +7,18 @@ for contrast/CVD on the light surface.
 
 STYLE = """<style>
  :root{
-  --ink:#eef3fb; --ink2:#a9b7d0; --ink3:#66748f;
+  /* --ink3 is the label/secondary tier: it must clear WCAG AA (4.5:1) on
+     the page background, since it carries every column header and caption. */
+  --ink:#eef3fb; --ink2:#a9b7d0; --ink3:#8496b3;
   --accent:#79b8ff; --accent-deep:#4f97ee; --accent-soft:rgba(121,184,255,.12);
   --pos:#3ddc97; --neg:#ff8a93; --warn:#e6b45c;
   --glass:rgba(255,255,255,.055); --glass-2:rgba(255,255,255,.095);
   --brd:rgba(255,255,255,.12); --brd-soft:rgba(255,255,255,.07);
+ }
+ :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+ @media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+   transition-duration:.01ms!important}
  }
  *{box-sizing:border-box}
  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;color:var(--ink);
@@ -50,16 +57,43 @@ STYLE = """<style>
  .panel{background:var(--glass);backdrop-filter:blur(24px) saturate(1.4);
   border:1px solid var(--brd);border-radius:22px;
   box-shadow:0 24px 60px rgba(2,6,16,.5), inset 0 1px 0 rgba(255,255,255,.10)}
- h2{font-size:10.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;
-    letter-spacing:.2em;margin:44px 0 14px}
- h2 small{text-transform:none;letter-spacing:0;font-weight:450;color:var(--ink3)}
+ /* Heading scale. h2.lead marks the one section that answers the page's
+    question; the rest stay quiet so the primary task reads as primary. */
+ h1{font-size:26px;font-weight:750;letter-spacing:-.025em;margin:30px 0 4px;line-height:1.15}
+ h1 + .sub{font-size:14px;color:var(--ink2);margin:0 0 4px;line-height:1.5}
+ h2{font-size:14px;font-weight:650;color:var(--ink2);letter-spacing:-.01em;margin:40px 0 12px}
+ h2.lead{font-size:19px;font-weight:700;color:var(--ink);letter-spacing:-.02em;margin:34px 0 14px}
+ h2 small{font-weight:400;color:var(--ink3);font-size:12.5px}
+ h2.lead small{font-size:13px}
  a{color:var(--accent)} .muted{color:var(--ink3)}
+ .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;border:0}
+ .skip{position:absolute;left:-9999px;top:0;background:var(--accent);color:#04070d;
+  padding:10px 16px;border-radius:0 0 10px 0;font-weight:650;z-index:50}
+ .skip:focus{left:0;text-decoration:none}
  .pos{color:var(--pos)} .neg{color:var(--neg)}
  button.ghost,a.ghost{background:var(--glass-2);border:1px solid var(--brd);color:var(--ink2);
-  border-radius:99px;padding:6px 15px;font-size:12.5px;cursor:pointer;font-family:inherit;
+  border-radius:99px;padding:8px 16px;font-size:12.5px;cursor:pointer;font-family:inherit;
   font-weight:550;text-decoration:none;display:inline-block;transition:all .18s ease}
  button.ghost:hover,a.ghost:hover{border-color:var(--accent);color:var(--accent);
-  text-decoration:none;box-shadow:0 0 20px rgba(121,184,255,.18)}
+  text-decoration:none;background:rgba(121,184,255,.10)}
+ /* Touch-sized targets: coarse pointers, and narrow viewports (which are
+    overwhelmingly phones) so the rule is testable at emulated widths too. */
+ @media (pointer:coarse),(max-width:700px){
+  button.ghost,a.ghost,.seg button,.stakeIn,input[type=search]{min-height:44px}
+  nav .links a{display:inline-block;padding:13px 6px}
+  td.links a,.leg a{display:inline-block;padding:12px 4px}
+  .badge{min-height:36px;padding:9px 13px}
+  input[type=checkbox]{width:22px;height:22px}
+  .chk{gap:10px}
+ }
+ /* Compact the mobile nav: it was eating a fifth of the first screen. */
+ @media (max-width:700px){
+  nav{padding:10px 14px;gap:6px 14px;margin:14px 0 18px}
+  nav .links{gap:6px;font-size:13.5px}
+  .updated{margin-left:0;font-size:11.5px;padding:5px 11px}
+  nav button.ghost{padding:8px 14px;font-size:11.5px;min-height:40px}
+ }
  a.cta{display:inline-block;background:linear-gradient(180deg,#5aa2f7,#2f6fd4);color:#fff;
   font-weight:650;padding:12px 26px;border-radius:14px;text-decoration:none;font-size:15px;
   box-shadow:0 12px 32px rgba(63,130,230,.4), inset 0 1px 0 rgba(255,255,255,.25);
@@ -104,10 +138,11 @@ HOME = """<!doctype html><html><head><meta charset="utf-8">
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
 <nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
- <div class="links"><a href="/" class="on">Home</a><a href="/dashboard">Dashboard</a><a href="/models">Models</a></div>
- <div class="updated" id="updated"><span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
+ <div class="links"><a href="/" class="on" aria-current="page">Home</a><a href="/dashboard">Dashboard</a><a href="/models">Models</a></div>
+ <div class="updated" id="updated" role="status" aria-live="polite">
+  <span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
 </nav>
-
+<main>
 <div class="hero">
  <div>
   <h1>The same bet.<br><em>Two different prices.</em></h1>
@@ -143,6 +178,7 @@ HOME = """<!doctype html><html><head><meta charset="utf-8">
 </div>
 
 <div class="panel stats" id="stats"></div>
+</main>
 
 <footer><b>Not verified, not advice.</b> Auto-matched pairs can have different
 resolution rules on each platform — a “similar title” is not the same contract.
@@ -212,9 +248,11 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .leg b{font-variant-numeric:tabular-nums}
  .leg.payout{border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.07)}
  .op .foot{font-size:12px;color:var(--ink2);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
- .op .foot button{margin-left:auto}
+ /* Only the copy action is pushed right; the badge is now a <button> too. */
+ .op .foot button.copy{margin-left:auto}
  .badge{font-size:10.5px;color:var(--ink2);border:1px solid var(--brd-soft);cursor:pointer;
-  border-radius:99px;padding:2px 9px;background:var(--glass-2);white-space:nowrap;font-weight:600}
+  border-radius:99px;padding:3px 9px;background:var(--glass-2);white-space:nowrap;
+  font-weight:600;font-family:inherit;line-height:1.4}
  .badge.ver{color:var(--pos);border-color:rgba(61,220,151,.3)}
  .badge:hover{border-color:var(--accent);color:var(--accent)}
  .vdetail{display:none;font-size:12px;line-height:1.6;background:var(--glass-2);
@@ -235,7 +273,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .seg button{background:none;border:none;padding:7px 14px;font-size:12.5px;font-weight:650;
   color:var(--ink2);cursor:pointer;font-family:inherit}
  .seg button.on{background:linear-gradient(180deg,#5aa2f7,#2f6fd4);color:#fff}
- .stakeIn{width:74px;background:var(--glass-2);border:1px solid var(--brd-soft);border-radius:99px;
+ .stakeIn{width:104px;background:var(--glass-2);border:1px solid var(--brd-soft);border-radius:99px;
   padding:7px 12px;font-size:12.5px;font-family:inherit;color:var(--ink);outline:none}
  .stakeIn:focus{border-color:var(--accent)}
  .lblc{font-size:12px;color:var(--ink3);font-weight:600}
@@ -270,7 +308,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  th{font-size:10.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.1em;
   text-align:left;padding:12px 12px 9px 0;border-bottom:1px solid var(--brd);white-space:nowrap}
  th[data-k]{cursor:pointer;user-select:none}
- th[data-k]:hover{color:var(--accent)}
+ th[data-k]:hover,th[data-k]:focus-visible{color:var(--accent)}
  th.sorted::after{content:' ▾';color:var(--accent)}
  th.sorted.asc::after{content:' ▴'}
  td{padding:9px 12px 9px 0;border-bottom:1px solid var(--brd-soft);white-space:nowrap;
@@ -305,39 +343,46 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   td.links::before{display:none}
  }
 </style></head><body>
+<a class="skip" href="#opps-h">Skip to opportunities</a>
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
 <nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
- <div class="links"><a href="/">Home</a><a href="/dashboard" class="on">Dashboard</a><a href="/models">Models</a></div>
- <div class="updated" id="updated"><span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
+ <div class="links"><a href="/">Home</a><a href="/dashboard" class="on" aria-current="page">Dashboard</a><a href="/models">Models</a></div>
+ <div class="updated" id="updated" role="status" aria-live="polite">
+  <span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
  <button class="ghost" id="notif-btn">notifications</button>
 </nav>
-<div class="caution">Pairs are auto-matched by title similarity and <b>not verified</b> —
+<main>
+<h1>Live arbitrage between Polymarket and Kalshi</h1>
+<p class="sub">Both order books, priced after fees, refreshed every few seconds.</p>
+<div class="caution">Pairs are auto-matched by title similarity and <b>not verified</b>:
 click a match badge to compare exactly what each platform is asking. Verify both
 rulebooks before trading. Not financial advice.</div>
 <details><summary>How to read this dashboard</summary>
  <div class="panel">Buying YES on one platform and NO on the other pays exactly $1
- at resolution — <i>if both markets resolve identically</i>. “Cost/$1” is the all-in
+ at resolution, <i>if both markets resolve identically</i>. “Cost/$1” is the all-in
  price of both legs including Kalshi's taker fee and a slippage buffer; anything
  under $1.000 is an <b>edge</b> (profit). “Depth” is how many contracts the thinner
- side can fill at that price, and “up to $X extractable” is depth × edge — the most
+ side can fill at that price, and “up to $X extractable” is depth × edge: the most
  the top of the book can actually pay you, which matters more than the percentage.
- Real edges are rare and vanish in seconds; the “live for” timer tells you how fresh
+ Real edges are rare and vanish in seconds. The “live for” timer tells you how fresh
  one is, and a big edge that sits around for half an hour is usually a resolution
  mismatch wearing an arb costume, not free money.</div>
 </details>
 
-<h2 style="margin-bottom:8px">Top money-makers right now</h2>
+<h2 class="lead" id="opps-h" style="margin-bottom:8px">Money on the table right now</h2>
 <div class="controls" style="margin:0 0 14px">
- <span class="lblc">payouts shown for a stake of</span>
- <div class="seg" id="seg">
+ <span class="lblc" id="stake-lbl">payouts shown for a stake of</span>
+ <div class="seg" id="seg" role="group" aria-labelledby="stake-lbl">
   <button data-s="10">$10</button><button data-s="25">$25</button><button data-s="100">$100</button>
  </div>
- <input class="stakeIn" id="stakeIn" type="number" min="1" step="1" placeholder="custom $">
+ <input class="stakeIn" id="stakeIn" type="number" min="1" step="1"
+  placeholder="custom" aria-label="Custom stake in dollars">
 </div>
-<div class="top3" id="top3"><div class="panel empty">warming up…</div></div>
+<div class="top3" id="top3" aria-live="polite" aria-labelledby="opps-h">
+ <div class="panel empty">warming up…</div></div>
 
-<h2>Time to act <small>— best edges with more than 1 hour before the market closes</small></h2>
+<h2>Closing soon <small>— profitable edges on markets that settle within 72 hours</small></h2>
 <div class="panel" id="tta" style="padding:6px 18px"><div class="ttaRow muted">warming up…</div></div>
 
 <h2>Forecasts <small>— market-implied probability, both venues blended · prediction
@@ -365,17 +410,20 @@ rulebooks before trading. Not financial advice.</div>
 </div>
 
 <h2>The list <small>— every tracked pair · click a column to sort</small></h2>
-<div class="panel tablebox"><table id="watch"><thead><tr>
- <th data-k="pair" title="Polymarket question">Market</th>
- <th data-k="similarity" title="Title similarity score; 'verified' = hand-confirmed">Match</th>
- <th class="num" title="Cheapest ask for YES on Polymarket">Poly Y</th>
- <th class="num" title="Cheapest ask for NO on Polymarket">Poly N</th>
- <th class="num" title="Effective YES ask on Kalshi">Kalshi Y</th>
- <th class="num" title="Effective NO ask on Kalshi">Kalshi N</th>
- <th title="Cheapest YES+NO combination across both platforms">Best combo</th>
- <th class="num" data-k="cost" title="All-in cost per $1 payout, incl. Kalshi fee + slippage">Cost/$1</th>
- <th class="num sorted" data-k="edge" title="Profit per $1 pair if both markets resolve identically">Edge</th>
- <th></th></tr></thead><tbody></tbody></table></div>
+<div class="panel tablebox"><table id="watch">
+ <caption class="vh">Every tracked market pair with both venues' prices and the
+  post-fee edge. Market, Match, Cost and Edge columns are sortable.</caption>
+ <thead><tr>
+ <th scope="col" data-k="pair" tabindex="0" role="button" title="Polymarket question">Market</th>
+ <th scope="col" data-k="similarity" tabindex="0" role="button" title="Title similarity score; 'verified' = hand-confirmed">Match</th>
+ <th scope="col" class="num" title="Cheapest ask for YES on Polymarket">Poly Y</th>
+ <th scope="col" class="num" title="Cheapest ask for NO on Polymarket">Poly N</th>
+ <th scope="col" class="num" title="Effective YES ask on Kalshi">Kalshi Y</th>
+ <th scope="col" class="num" title="Effective NO ask on Kalshi">Kalshi N</th>
+ <th scope="col" title="Cheapest YES+NO combination across both platforms">Best combo</th>
+ <th scope="col" class="num" data-k="cost" tabindex="0" role="button" title="All-in cost per $1 payout, incl. Kalshi fee + slippage">Cost/$1</th>
+ <th scope="col" class="num sorted" data-k="edge" tabindex="0" role="button" aria-sort="descending" title="Profit per $1 pair if both markets resolve identically">Edge</th>
+ <th scope="col"><span class="vh">Links</span></th></tr></thead><tbody></tbody></table></div>
 
 <h2>Best edge over time <small>— % per $1 pair after fees · one point per minute,
  kept across restarts</small></h2>
@@ -386,6 +434,7 @@ rulebooks before trading. Not financial advice.</div>
  <th>Started (UTC)</th><th>Market</th><th>Combo</th><th class="num">Peak edge</th>
  <th class="num">Lasted</th><th>Status</th></tr></thead><tbody></tbody></table></div>
 
+</main>
 <footer>ArbBot reads public prices only; it never places orders. Set the
 <code>DISCORD_WEBHOOK_URL</code> environment variable to get a Discord ping the
 moment a new arb appears.</footer>
@@ -397,7 +446,8 @@ const pct=e=>e===null||e===undefined?'<span class="muted">–</span>'
  :`<span class="${e>=0?'pos':'neg'}">${e>=0?'+':''}${(e*100).toFixed(2)}%</span>`;
 const f=v=>v===null||v===undefined?'–':(+v).toFixed(3);
 const badge=r=>r.verified?'<span class="badge ver">verified</span>'
- :`<span class="badge" title="click to compare both platforms' titles">${esc(Math.round(r.similarity))}% match</span>`;
+ :`<button type="button" class="badge" aria-expanded="${openV.has(r.pair)}"
+    title="compare both platforms' titles">${esc(Math.round(r.similarity))}% match</button>`;
 function durTxt(ms){const s=Math.max(0,Math.round(ms/1000));
  if(s<60)return s+'s';const m=Math.floor(s/60);
  if(m<60)return m+'m '+(s%60)+'s';
@@ -489,8 +539,8 @@ function emptyState(priced){
  const c=priced.slice(0,3).map(r=>
   `<div>${pct(r.edge)} — ${esc(r.pair)} <span class="muted">(${esc(r.combo)||'–'})</span></div>`).join('');
  return `<div class="panel empty" style="grid-column:1/-1">
-  <b>No profitable arbs right now.</b> That's normal — real post-fee edges appear a
-  few times a day and last seconds. You'll get a browser / Discord ping when one shows up.
+  <b>No profitable arbs right now.</b> That's normal: real post-fee edges appear a
+  few times a day and last seconds. You'll get a browser or Discord ping when one shows up.
   <div class="closest"><span class="muted">Closest to flipping positive:</span>${c||' none priced yet'}</div></div>`;}
 
 document.getElementById('top3').addEventListener('click',e=>{
@@ -511,12 +561,17 @@ let D=null;
 
 /* sortable columns */
 let sortKey='edge',sortAsc=false;
-document.querySelectorAll('#watch th[data-k]').forEach(th=>th.onclick=()=>{
- const k=th.dataset.k;
- if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==='pair');}
- document.querySelectorAll('#watch th').forEach(t=>t.classList.remove('sorted','asc'));
- th.classList.add('sorted');if(sortAsc)th.classList.add('asc');
- render();});
+document.querySelectorAll('#watch th[data-k]').forEach(th=>{
+ const apply=()=>{
+  const k=th.dataset.k;
+  if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==='pair');}
+  document.querySelectorAll('#watch th').forEach(t=>{
+   t.classList.remove('sorted','asc');t.removeAttribute('aria-sort');});
+  th.classList.add('sorted');if(sortAsc)th.classList.add('asc');
+  th.setAttribute('aria-sort',sortAsc?'ascending':'descending');
+  render();};
+ th.onclick=apply;
+ th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();apply();}};});
 
 function visible(r){
  if(q.value&&!r.pair.toLowerCase().includes(q.value.toLowerCase()))return false;
@@ -540,15 +595,20 @@ function render(){
  document.getElementById('top3').innerHTML=
   pos.length?pos.slice(0,3).map(topCard).join(''):emptyState(priced);
 
- const tta=priced.filter(r=>{const ci=closesIn(r);return ci!==null&&ci>3600e3;}).slice(0,3);
+ /* Only profitable edges on genuinely soon-closing markets belong here.
+    A negative edge is never something to act on, and a market 800 days out
+    is not "closing soon" — both made this section actively misleading. */
+ const SOON=72*3600e3;
+ const tta=priced.filter(r=>{const ci=closesIn(r);
+   return r.edge>0&&ci!==null&&ci>0&&ci<=SOON;}).slice(0,3);
  document.getElementById('tta').innerHTML=tta.length?tta.map(r=>{
   const ci=closesIn(r);
-  return `<div class="ttaRow"><span class="e ${r.edge>=0?'pos':'neg'}">${r.edge>=0?'+':''}${(r.edge*100).toFixed(2)}%</span>
+  return `<div class="ttaRow"><span class="e pos">+${(r.edge*100).toFixed(2)}%</span>
    <span class="nm">${esc(r.pair)}</span>
-   <span class="cl">${esc(r.combo)||''} · closes in ${durTxt(ci)}</span>
+   <span class="cl">${esc(r.combo)||''} · settles in ${durTxt(ci)}</span>
    <span><a href="${esc(r.poly_url)}" target="_blank">poly</a> ·
     <a href="${esc(r.kalshi_url)}" target="_blank">kalshi</a></span></div>`;}).join('')
-  :'<div class="ttaRow muted">no priced pairs with a known close date more than an hour out</div>';
+  :'<div class="ttaRow muted">nothing profitable settling in the next 72 hours</div>';
 
  /* forecasts: blended market-implied probabilities */
  const fc=d.rows.filter(r=>r.consensus!==null&&visible(r))
@@ -694,13 +754,16 @@ MODELS = """<!doctype html><html><head><meta charset="utf-8">
 <div class="wrap">
 <nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
  <div class="links"><a href="/">Home</a><a href="/dashboard">Dashboard</a>
-  <a href="/models" class="on">Models</a></div>
+  <a href="/models" class="on" aria-current="page">Models</a></div>
 </nav>
-<div class="caution">These are <b>documented baseline models with live public inputs</b> —
+<main>
+<h1>Predictive models</h1>
+<p class="sub">Published methods, live public inputs, every metric shown.</p>
+<div class="caution">These are <b>documented baseline models with live public inputs</b>:
 ratings and standings, no injuries, lineups or schedule context. Treat them as a
 starting point, not an edge. Not betting advice.</div>
 
-<h2>Head-to-head predictors <small>— pick two teams, get win probabilities</small></h2>
+<h2 class="lead">Head-to-head predictors <small>— pick two teams, get win probabilities</small></h2>
 <div class="mgrid">
  <div class="panel mcard" id="c-soccer">
   <h3>⚽ Club Soccer</h3>
@@ -751,6 +814,7 @@ starting point, not an edge. Not betting advice.</div>
  </div>
 </div>
 
+</main>
 <footer>Model quality note: these baselines are calibrated on public aggregates and
 long-run constants. The arb data book this site collects is the raw material for a
 properly validated custom model later — once markets it tracked resolve, forecasts
