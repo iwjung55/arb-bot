@@ -39,30 +39,61 @@ class Store:
     Postgres, whose driver uses `%s`."""
 
     def __init__(self, url: str):
+        self.url = url
         self.pg = url.startswith(("postgres://", "postgresql://"))
         self._lock = threading.Lock()
-        if self.pg:
-            import psycopg2  # deferred: only needed with DATABASE_URL
-            self.con = psycopg2.connect(url)
-            self.con.autocommit = True
-        else:
-            self.con = sqlite3.connect(url, check_same_thread=False)
+        self.backend = "postgres" if self.pg else "sqlite"
+        self.last_error: str | None = None
+        self.reconnects = 0
+        self.con = self._connect()
         for stmt in SCHEMA:
             self._exec(stmt)
-        log.info("Store ready (%s)", "postgres" if self.pg else url)
+        log.info("Store ready (%s)", self.backend if self.pg else url)
+
+    def _connect(self):
+        if self.pg:
+            import psycopg2  # deferred: only needed with DATABASE_URL
+            con = psycopg2.connect(self.url, connect_timeout=15)
+            con.autocommit = True
+            return con
+        return sqlite3.connect(self.url, check_same_thread=False)
+
+    def _run(self, sql, args, many):
+        cur = self.con.cursor()
+        if many is not None:
+            cur.executemany(sql, many)
+        else:
+            cur.execute(sql, args)
+        if not self.pg:
+            self.con.commit()
+        return cur
 
     def _exec(self, sql: str, args: tuple = (), many: list | None = None):
         if self.pg:
             sql = sql.replace("?", "%s")
         with self._lock:
-            cur = self.con.cursor()
-            if many is not None:
-                cur.executemany(sql, many)
-            else:
-                cur.execute(sql, args)
-            if not self.pg:
-                self.con.commit()
-            return cur
+            try:
+                return self._run(sql, args, many)
+            except Exception as e:
+                # Hosted Postgres (Neon and friends) suspends when idle and
+                # drops the socket. Without this, one dropped connection
+                # silently kills every future write for the process lifetime.
+                if not self.pg:
+                    raise
+                log.warning("Postgres query failed (%s); reconnecting", e)
+                try:
+                    self.con.close()
+                except Exception:
+                    pass
+                self.con = self._connect()
+                self.reconnects += 1
+                cur = self._run(sql, args, many)
+                self.last_error = None
+                return cur
+
+    def status(self) -> dict:
+        return {"backend": self.backend, "durable": self.pg,
+                "reconnects": self.reconnects, "last_error": self.last_error}
 
     # ---------- writes ----------
 

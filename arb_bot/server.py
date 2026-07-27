@@ -136,8 +136,9 @@ class Tracker:
             log.info("Loaded history: %d chart points, %d episodes, "
                      "%d samples", len(self.edge_series), len(self.history),
                      self.samples)
-        except Exception:
+        except Exception as e:
             log.exception("Store unavailable — running memory-only")
+            self.debug["store_error"] = f"{e!r}"[:200]
 
     # ---------- discovery ----------
 
@@ -578,7 +579,13 @@ def export_csv():
 
 @app.route("/healthz")
 def healthz():
+    store = TRACKER.store
     return {"ok": True, "status": TRACKER.status, "scans": TRACKER.scans,
+            "samples": TRACKER.samples,
+            # Durable=false means history dies on the next deploy. Surfaced
+            # here so a missing DATABASE_URL is visible, not silent.
+            "store": store.status() if store else
+                     {"backend": "none", "durable": False},
             "pairs": len(TRACKER.pairs), "last_scan": TRACKER.last_scan,
             "commit": os.environ.get("RENDER_GIT_COMMIT", "")[:7],
             "debug": TRACKER.debug}
