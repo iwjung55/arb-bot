@@ -1,8 +1,13 @@
-"""HTML for the ArbBot website: shared style, home page, dashboard.
+"""HTML for the ArbBot website: shared style, home page, dashboard, models.
 
-Design: light "liquid glass" — translucent white-blue panels with
-backdrop blur over a soft blue gradient. Chart blue #2a78d6 validated
-for contrast/CVD on the light surface.
+Design: premium dark glass — translucent panels with backdrop blur over a
+deep navy gradient. Text tiers (--ink, --ink2, --ink3) all clear WCAG AA
+on that background.
+
+Dashboard structure: every list is one row anatomy ([figure] [market +
+meta line] [actions]); a live arb is the same anatomy at ticket size.
+Updates patch the DOM in place (morph) so focus and hover survive the
+5-second refresh, and only state transitions are announced.
 """
 
 STYLE = """<style>
@@ -82,7 +87,7 @@ STYLE = """<style>
  @media (pointer:coarse),(max-width:700px){
   button.ghost,a.ghost,.seg button,.stakeIn,input[type=search]{min-height:44px}
   nav .links a{display:inline-block;padding:13px 6px}
-  td.links a,.leg a{display:inline-block;padding:12px 4px}
+  td.links a,.act a{display:inline-block;padding:12px 4px}
   .badge{min-height:36px;padding:9px 13px}
   input[type=checkbox]{width:22px;height:22px}
   .chk{gap:10px}
@@ -220,48 +225,105 @@ refresh();setInterval(refresh,10000);
 DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dashboard — ArbBot</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 """ + STYLE + """<style>
- .top3{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
- .op{padding:24px;position:relative;display:flex;flex-direction:column;gap:10px;
-  transition:transform .25s ease, box-shadow .25s ease}
- .op:hover{transform:translateY(-3px);
-  box-shadow:0 32px 70px rgba(2,6,16,.6), inset 0 1px 0 rgba(255,255,255,.10)}
- .op.first{border-color:rgba(121,184,255,.4);
-  box-shadow:0 24px 60px rgba(41,98,192,.28), inset 0 1px 0 rgba(255,255,255,.14)}
- .op .rank{position:absolute;top:14px;right:20px;font-size:30px;font-weight:750;opacity:.10}
- .op .edgeRow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
- .op .edge{font-size:38px;font-weight:750;letter-spacing:-.03em;line-height:1;
-  text-shadow:0 0 28px rgba(61,220,151,.35)}
- .chip{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums;
-     border:1px solid var(--brd-soft);border-radius:99px;padding:2px 9px;background:var(--glass-2)}
- .chip.warn{color:var(--warn);border-color:rgba(230,180,92,.4)}
- .flag{font-size:11.5px;color:var(--warn);background:rgba(230,180,92,.07);
-  border:1px solid rgba(230,180,92,.25);border-radius:10px;padding:6px 10px;line-height:1.5}
- .op .name{font-size:14px;line-height:1.45;font-weight:550;min-height:40px}
- .legs{display:flex;flex-direction:column;gap:6px}
- .leg{display:flex;align-items:center;gap:9px;background:var(--glass-2);
-  border:1px solid var(--brd-soft);border-radius:11px;padding:8px 11px;font-size:13px}
- .leg .n{width:20px;height:20px;border-radius:7px;background:var(--accent-soft);color:var(--accent);
-  display:flex;align-items:center;justify-content:center;font-weight:750;font-size:11.5px;flex:none}
- .leg a{margin-left:auto;font-weight:650;font-size:12.5px;text-decoration:none;white-space:nowrap}
- .leg b{font-variant-numeric:tabular-nums}
- .leg.payout{border-color:rgba(61,220,151,.3);background:rgba(61,220,151,.07)}
- .op .foot{font-size:12px;color:var(--ink2);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
- /* Only the copy action is pushed right; the badge is now a <button> too. */
- .op .foot button.copy{margin-left:auto}
+ .w{color:var(--warn)}
+ .updated b.pos{color:var(--pos)} .updated b.w{color:var(--warn)}
+ body[data-state=arb] .updated{border-color:rgba(61,220,151,.42)}
+ body[data-state=suspect] .updated{border-color:rgba(230,180,92,.38)}
+
+ /* ── One row idiom ─────────────────────────────────────────────────────
+    Every list on this page shares one anatomy:
+        [figure]   [market name + one meta line]   [actions]
+    A live arb is the same anatomy at ticket size, with its two legs below.
+    One structure at two densities: read one row and you can read them all. */
+ .rows{padding:2px 22px}
+ .rows.flush{padding:0}
+ .mrow{display:grid;grid-template-columns:6.25rem minmax(0,1fr) auto;gap:3px 18px;
+  align-items:center;padding:13px 0;border-bottom:1px solid var(--brd-soft)}
+ .rows>.mrow:last-child{border-bottom:none}
+ .fig{font-size:17px;font-weight:750;letter-spacing:-.015em;line-height:1.1;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+ .fig small{display:block;font-size:11px;font-weight:600;color:var(--ink3);
+  letter-spacing:0;margin-top:4px;white-space:normal;line-height:1.3}
+ .nm{font-size:13.5px;font-weight:550;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+ .meta{font-size:12px;color:var(--ink3);line-height:1.55;margin-top:3px}
+ .meta b{color:var(--ink2);font-weight:650}
+ .act{display:flex;gap:14px;align-items:center;justify-content:flex-end;
+  white-space:nowrap;font-size:12.5px}
+ .act a{font-weight:650;text-decoration:none}
+ .act a:hover{text-decoration:underline}
+ .none{margin:0;padding:16px 0;font-size:13px;color:var(--ink2)}
+ .cap{margin:12px 0 2px;font-size:12px;color:var(--ink3)}
+ .mrow .pbar{position:relative;height:8px;border-radius:99px;margin-top:9px;max-width:440px;
+  background:rgba(255,255,255,.06);border:1px solid var(--brd-soft)}
+ .pbar .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#2f6fd4,#79b8ff)}
+ .pbar .tick{position:absolute;top:-4px;width:2.5px;height:14px;border-radius:2px}
+ .tick.tp{background:#c48af7} .tick.tk{background:#3ddc97}
+ .fcLegend{font-size:11.5px;color:var(--ink3);display:flex;gap:16px;align-items:center;
+  padding:14px 22px 2px}
+ .fcLegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+
+ /* ── The arb slot: the same anatomy at ticket size ───────────────────
+    Its height is reserved in every state so an arb arriving never pushes
+    the rest of the page out from under a reader's cursor. */
+ .tickets{display:flex;flex-direction:column;gap:14px;min-height:252px}
+ .ticket{padding:22px 24px 18px;display:flex;flex-direction:column;gap:14px;
+  border-color:rgba(61,220,151,.34);
+  box-shadow:0 28px 70px rgba(2,6,16,.55),0 14px 40px rgba(24,140,96,.14),
+   inset 0 1px 0 rgba(255,255,255,.12)}
+ .ticket.sus{border-color:rgba(230,180,92,.34);
+  box-shadow:0 24px 60px rgba(2,6,16,.5),inset 0 1px 0 rgba(255,255,255,.10)}
+ .ticket.ended{border-color:var(--brd);
+  box-shadow:0 18px 44px rgba(2,6,16,.45),inset 0 1px 0 rgba(255,255,255,.08)}
+ .ticket.ended .fig{color:var(--ink3)}
+ .ticket>.mrow{grid-template-columns:auto minmax(0,1fr) auto;gap:4px 24px;
+  padding:0;border:none;align-items:start}
+ .ticket .fig{font-size:40px;letter-spacing:-.035em;line-height:1}
+ .ticket .fig small{font-size:11.5px;margin-top:9px}
+ .ticket .nm{font-size:16.5px;font-weight:620;letter-spacing:-.012em;line-height:1.35;margin:1px 0 0}
+ .legs{list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .leg{display:flex;align-items:center;gap:12px;height:100%;padding:13px 15px;
+  border-radius:14px;background:var(--glass-2);border:1px solid var(--brd);color:var(--ink);
+  text-decoration:none;font-size:13.5px;line-height:1.4;
+  transition:border-color .18s ease,background-color .18s ease}
+ .leg:hover{border-color:rgba(121,184,255,.55);background:rgba(121,184,255,.08);text-decoration:none}
+ .leg .n{width:24px;height:24px;border-radius:8px;background:var(--accent-soft);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-weight:750;font-size:12px;flex:none}
+ .leg .lt{flex:1;min-width:0}
+ .leg .lt b{font-variant-numeric:tabular-nums}
+ .leg .lt small{display:block;color:var(--ink3);font-size:12px;margin-top:2px;
+  font-variant-numeric:tabular-nums}
+ .leg .go{color:var(--accent);font-weight:650;font-size:12.5px;white-space:nowrap}
+ .payout{margin:0;font-size:14px;color:var(--ink2);line-height:1.55}
+ .payout b{color:var(--ink);font-variant-numeric:tabular-nums}
+ .payout>.pos,.payout>.w{font-weight:750;margin-left:2px}
+ .flag{margin:0;font-size:12.5px;color:var(--warn);background:rgba(230,180,92,.07);
+  border:1px solid rgba(230,180,92,.25);border-radius:12px;padding:9px 13px;line-height:1.55}
+ .foot{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;font-size:12px;
+  color:var(--ink3);border-top:1px solid var(--brd-soft);padding-top:12px}
+ .foot b{color:var(--ink2)}
  .badge{font-size:10.5px;color:var(--ink2);border:1px solid var(--brd-soft);cursor:pointer;
   border-radius:99px;padding:3px 9px;background:var(--glass-2);white-space:nowrap;
   font-weight:600;font-family:inherit;line-height:1.4}
- .badge.ver{color:var(--pos);border-color:rgba(61,220,151,.3)}
- .badge:hover{border-color:var(--accent);color:var(--accent)}
- .vdetail{display:none;font-size:12px;line-height:1.6;background:var(--glass-2);
-  border:1px solid var(--brd-soft);border-radius:11px;padding:10px 12px;color:var(--ink2)}
+ .badge.ver{color:var(--pos);border-color:rgba(61,220,151,.3);cursor:default}
+ button.badge:hover{border-color:var(--accent);color:var(--accent)}
+ .vdetail{display:none;font-size:12.5px;line-height:1.65;background:var(--glass-2);
+  border:1px solid var(--brd-soft);border-radius:12px;padding:10px 13px;color:var(--ink2)}
  .vdetail.open{display:block}
  .vdetail b{color:var(--ink)}
- .empty{padding:26px;font-size:14px;color:var(--ink2);line-height:1.7}
- .empty .closest{margin-top:10px;font-size:13px}
- .empty .closest div{padding:5px 0;border-top:1px solid var(--brd-soft)}
+ /* The page's one authored motion: an arb arriving. Starts already visible
+    (never from nothing) and settles with an exponential ease-out. */
+ @keyframes arrive{from{opacity:.35;transform:translateY(10px);filter:blur(8px)}
+  to{opacity:1;transform:none;filter:none}}
+ .ticket.enter{animation:arrive .8s cubic-bezier(.16,1,.3,1)}
+ .quiet{padding:22px 24px 10px}
+ .say{margin:0 0 8px;font-size:14.5px;line-height:1.65;color:var(--ink2);max-width:72ch}
+ .say b{color:var(--ink);font-weight:650}
+ .say.last{font-size:13px;color:var(--ink3)}
+ .quiet h3{font-size:12.5px;font-weight:650;color:var(--ink3);margin:16px 0 0}
+
  /* stake selector + controls */
  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:34px 0 0}
  .controls input[type=search]{background:var(--glass-2);border:1px solid var(--brd-soft);
@@ -277,32 +339,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   padding:7px 12px;font-size:12.5px;font-family:inherit;color:var(--ink);outline:none}
  .stakeIn:focus{border-color:var(--accent)}
  .lblc{font-size:12px;color:var(--ink3);font-weight:600}
- /* forecasts */
- .fcRow{display:flex;gap:16px;align-items:center;padding:10px 0;
-  border-bottom:1px solid var(--brd-soft);flex-wrap:wrap}
- .fcRow:last-child{border-bottom:none}
- .fcName{flex:1;min-width:230px;font-size:13px;font-weight:550;line-height:1.4}
- .pbar{position:relative;flex:1.4;height:10px;border-radius:99px;min-width:170px;
-  background:rgba(255,255,255,.06);border:1px solid var(--brd-soft)}
- .pbar .fill{height:100%;border-radius:99px;
-  background:linear-gradient(90deg,#2f6fd4,#79b8ff);
-  box-shadow:0 0 16px rgba(121,184,255,.35)}
- .pbar .tick{position:absolute;top:-4px;width:2.5px;height:17px;border-radius:2px}
- .tick.tp{background:#c48af7}
- .tick.tk{background:#3ddc97}
- .fcPct{width:56px;text-align:right;font-weight:750;font-size:15px;
-  font-variant-numeric:tabular-nums}
- .fcLegend{font-size:11px;color:var(--ink3);display:flex;gap:14px;align-items:center;
-  padding:2px 0 10px}
- .fcLegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
- /* time to act */
- .ttaRow{display:flex;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--brd-soft);
-  font-size:13.5px;flex-wrap:wrap}
- .ttaRow:last-child{border-bottom:none}
- .ttaRow .e{font-weight:750;font-size:15px;font-variant-numeric:tabular-nums;min-width:72px}
- .ttaRow .nm{flex:1;min-width:200px;font-weight:550}
- .ttaRow .cl{color:var(--ink3);font-size:12px;white-space:nowrap}
- /* table */
+ /* table: the one place many numbers need comparing side by side */
  .tablebox{overflow-x:auto;padding:6px 18px 12px}
  table{width:100%;border-collapse:collapse;font-size:13px}
  th{font-size:10.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.1em;
@@ -316,14 +353,29 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  td.q{white-space:normal;min-width:220px;color:var(--ink);font-weight:550}
  td.num,th.num{text-align:right}
  tr:hover td{background:rgba(121,184,255,.05)}
- @keyframes flashbg{from{background:rgba(121,184,255,.14)}to{background:transparent}}
- tr.flash td{animation:flashbg 1.2s ease-out}
+ tr.detail td{white-space:normal;font-size:12.5px;line-height:1.65;background:rgba(255,255,255,.03);
+  padding:10px 12px}
+ tr.detail b{color:var(--ink)}
  .chartbox{height:210px;padding:18px}
  details{font-size:13.5px;color:var(--ink2);line-height:1.65;margin:14px 0 0}
  details summary{cursor:pointer;font-weight:600;color:var(--accent)}
  details .panel{padding:14px 18px;margin-top:8px}
- /* compact card layout for rows on narrow screens */
  @media(max-width:700px){
+  .rows{padding:2px 16px}
+  .mrow{grid-template-columns:4.75rem minmax(0,1fr);gap:2px 14px}
+  .mrow>.act{grid-column:2;justify-content:flex-start;margin-top:6px}
+  .mrow>.act:empty{display:none}
+  .fcLegend{padding:12px 16px 2px}
+  .tickets{min-height:0}
+  .ticket{padding:18px 16px 16px}
+  .ticket>.mrow{grid-template-columns:minmax(0,1fr)}
+  .ticket>.mrow>.act{grid-column:1}
+  .ticket .fig{font-size:34px}
+  .legs{grid-template-columns:minmax(0,1fr)}
+  .leg{min-height:58px;padding:12px 14px}
+  .leg .gp{display:none}
+  .quiet{padding:18px 16px 8px}
+  /* the comparison table folds into compact cards */
   .tablebox{padding:6px 16px 10px}
   table,tbody{display:block}
   thead{display:none}
@@ -341,17 +393,20 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   td.match{order:9}
   td.links{order:10;justify-content:flex-end;gap:16px}
   td.links::before{display:none}
+  tr.detail{display:block;padding:0 0 12px}
+  tr.detail td{display:block;border-radius:10px}
+  tr.detail td::before{display:none}
  }
-</style></head><body>
+</style></head><body data-state="warming">
 <a class="skip" href="#opps-h">Skip to opportunities</a>
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
 <nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
  <div class="links"><a href="/">Home</a><a href="/dashboard" class="on" aria-current="page">Dashboard</a><a href="/models">Models</a></div>
- <div class="updated" id="updated" role="status" aria-live="polite">
-  <span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
+ <div class="updated" id="updated"><span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
  <button class="ghost" id="notif-btn">notifications</button>
 </nav>
+<p id="sr" class="vh" role="status" aria-live="polite"></p>
 <main>
 <h1>Live arbitrage between Polymarket and Kalshi</h1>
 <p class="sub">Both order books, priced after fees, refreshed every few seconds.</p>
@@ -362,54 +417,52 @@ rulebooks before trading. Not financial advice.</div>
  <div class="panel">Buying YES on one platform and NO on the other pays exactly $1
  at resolution, <i>if both markets resolve identically</i>. “Cost/$1” is the all-in
  price of both legs including Kalshi's taker fee and a slippage buffer; anything
- under $1.000 is an <b>edge</b> (profit). “Depth” is how many contracts the thinner
- side can fill at that price, and “up to $X extractable” is depth × edge: the most
- the top of the book can actually pay you, which matters more than the percentage.
- Real edges are rare and vanish in seconds. The “live for” timer tells you how fresh
- one is, and a big edge that sits around for half an hour is usually a resolution
- mismatch wearing an arb costume, not free money.</div>
+ under $1.000 is an <b>edge</b>. When an edge clears the minimum bar, the top panel
+ becomes a <b>ticket</b>: both orders sized to your stake and capped at the contracts
+ Polymarket's book holds at that price (Kalshi doesn't report its depth here, so
+ check it before buying). Real edges are rare and usually gone within a minute or
+ two. When one closes, its ticket stays briefly, marked “ended”, so that if you
+ already placed one leg you can still reach the other venue. A pair that keeps
+ flashing an edge, or an edge far bigger than a few percent, is almost always two
+ markets that don't resolve identically, and the ticket says so instead of
+ sounding the alarm.</div>
 </details>
 
-<h2 class="lead" id="opps-h" style="margin-bottom:8px">Money on the table right now</h2>
+<h2 class="lead" id="opps-h" tabindex="-1" style="margin-bottom:8px">Money on the table right now</h2>
 <div class="controls" style="margin:0 0 14px">
- <span class="lblc" id="stake-lbl">payouts shown for a stake of</span>
+ <span class="lblc" id="stake-lbl">orders sized for a stake of</span>
  <div class="seg" id="seg" role="group" aria-labelledby="stake-lbl">
   <button data-s="10">$10</button><button data-s="25">$25</button><button data-s="100">$100</button>
  </div>
  <input class="stakeIn" id="stakeIn" type="number" min="1" step="1"
   placeholder="custom" aria-label="Custom stake in dollars">
 </div>
-<div class="top3" id="top3" aria-live="polite" aria-labelledby="opps-h">
- <div class="panel empty">warming up…</div></div>
+<section class="tickets" id="arb" aria-labelledby="opps-h">
+ <div class="panel quiet"><p class="say">Connecting to the scanner…</p></div></section>
 
-<h2>Closing soon <small>— profitable edges on markets that settle within 72 hours</small></h2>
-<div class="panel" id="tta" style="padding:6px 18px"><div class="ttaRow muted">warming up…</div></div>
-
-<h2>Forecasts <small>— market-implied probability, both venues blended · prediction
- markets are the sharpest forecasters available</small></h2>
-<div class="panel" style="padding:12px 20px 8px">
- <div class="fcLegend"><span><i style="background:#c48af7"></i>Polymarket</span>
+<h2>Forecasts <small>— market-implied probability, both venues blended · when the
+ venues disagree, the pair may not be the same event</small></h2>
+<div class="panel">
+ <div class="fcLegend" aria-hidden="true"><span><i style="background:#c48af7"></i>Polymarket</span>
   <span><i style="background:#3ddc97"></i>Kalshi</span>
-  <span class="muted">· bar = blended consensus</span></div>
- <div id="fc"><div class="fcRow muted">warming up…</div></div>
+  <span>bar = blended consensus</span></div>
+ <div class="rows" id="fc"><p class="none">warming up…</p></div>
 </div>
 
 <h2>+EV value bets <small>— one venue priced below the other's implied fair value ·
- directional, NOT risk-free</small></h2>
-<div class="panel tablebox"><table id="ev"><thead><tr>
- <th>Bet</th><th>Market</th><th class="num">Price</th><th class="num">Fair</th>
- <th class="num">EV / contract</th><th class="num">Expected on stake</th>
- <th class="num">Win prob</th><th></th></tr></thead><tbody></tbody></table></div>
+ directional, NOT risk-free · “fair” assumes the pair is the same event</small></h2>
+<div class="panel"><div class="rows" id="ev"><p class="none">warming up…</p></div></div>
 
 <div class="controls">
- <input type="search" id="q" placeholder="search markets…">
+ <input type="search" id="q" placeholder="search markets…" aria-label="Search markets">
  <label class="chk"><input type="checkbox" id="dust" checked>
   hide illiquid pairs (any side under 2¢)</label>
  <span class="muted" style="font-size:12px;margin-left:auto" id="count"></span>
  <a class="ghost" href="/export.csv">⤓ export data (CSV)</a>
 </div>
 
-<h2>The list <small>— every tracked pair · click a column to sort</small></h2>
+<h2>The list <small>— every tracked pair · click a column to sort · rows hold still
+ while your pointer is over them</small></h2>
 <div class="panel tablebox"><table id="watch">
  <caption class="vh">Every tracked market pair with both venues' prices and the
   post-fee edge. Market, Match, Cost and Edge columns are sortable.</caption>
@@ -427,12 +480,11 @@ rulebooks before trading. Not financial advice.</div>
 
 <h2>Best edge over time <small>— % per $1 pair after fees · one point per minute,
  kept across restarts</small></h2>
-<div class="panel chartbox"><canvas id="chart"></canvas></div>
+<div class="panel chartbox"><canvas id="chart" aria-label="Best edge per minute" role="img"></canvas></div>
 
-<h2>Opportunity log <small>— one row per episode: when it appeared, how good it got, how long it lasted</small></h2>
-<div class="panel tablebox"><table id="hist"><thead><tr>
- <th>Started (UTC)</th><th>Market</th><th>Combo</th><th class="num">Peak edge</th>
- <th class="num">Lasted</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+<h2>Opportunity log <small>— every edge the scanner has caught, grouped by market ·
+ a market that keeps reappearing is the tell of a pair that doesn't really match</small></h2>
+<div class="panel"><div class="rows" id="hist"><p class="none">warming up…</p></div></div>
 
 </main>
 <footer>ArbBot reads public prices only; it never places orders. Set the
@@ -440,14 +492,30 @@ rulebooks before trading. Not financial advice.</div>
 moment a new arb appears.</footer>
 </div>
 <script>
-let chart; const seen=new Set(); const prevCost=new Map(); const openV=new Set();
+/* ---------- state ---------- */
+let D=null, chart=null, chartSig='', G=null, GD=null;
+const openV=new Set();     // keys whose match comparison is open
+const copied=new Map();    // key -> ms until "copied ✓" reverts
+const arrived=new Map();   // key -> ms the arb appeared (drives the one entrance)
+const ended=new Map();     // key -> {r, at, lasted}: plan kept on screen after an arb closes
+const engaged=new Set();   // keys the visitor acted on: their ended plan stays until dismissed
+let prevLive=null, lost=false, forceOrder=false, watchOrder=[];
+let lastScanMs=null, lastScanClock='', warming=true;
+const GRACE=20e3;          // how long an ended ticket lingers if nobody touched it
+const SUSPECT_EDGE=0.05;   // edges this large are almost never real after fees
+const REPEAT_FLAG=5;       // prior appearances before a pair counts as a repeat flicker
+const arbBox=document.getElementById('arb');
+
+/* ---------- formatting ---------- */
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pct=e=>e===null||e===undefined?'<span class="muted">–</span>'
- :`<span class="${e>=0?'pos':'neg'}">${e>=0?'+':''}${(e*100).toFixed(2)}%</span>`;
-const f=v=>v===null||v===undefined?'–':(+v).toFixed(3);
-const badge=r=>r.verified?'<span class="badge ver">verified</span>'
- :`<button type="button" class="badge" aria-expanded="${openV.has(r.pair)}"
-    title="compare both platforms' titles">${esc(Math.round(r.similarity))}% match</button>`;
+const href=u=>{u=String(u||'');return /^https?:/i.test(u)?esc(u):'#'};
+const keyOf=r=>r.pair+'|'+(r.kalshi_url||'');
+const pctS=e=>(e>=0?'+':'')+(e*100).toFixed(2)+'%';
+const pct=e=>e==null?'<span class="muted">–</span>':`<span class="${e>=0?'pos':'neg'}">${pctS(e)}</span>`;
+const f=v=>v==null?'–':(+v).toFixed(3);
+const usd=v=>'$'+(+v).toFixed(2);
+const sent=t=>/[.?!]$/.test(t)?t:t+'.';
+const minEdge=()=>((D&&D.config&&D.config.min_edge_pct)??0.5)/100;
 function durTxt(ms){const s=Math.max(0,Math.round(ms/1000));
  if(s<60)return s+'s';const m=Math.floor(s/60);
  if(m<60)return m+'m '+(s%60)+'s';
@@ -455,35 +523,311 @@ function durTxt(ms){const s=Math.max(0,Math.round(ms/1000));
  return Math.floor(h/24)+'d '+(h%24)+'h';}
 function closesIn(r){if(!r.closes)return null;
  const ms=Date.parse(r.closes)-Date.now();return isNaN(ms)?null:ms;}
+function ageTxt(){if(lastScanMs===null)return '';
+ const s=Math.max(0,Math.round((Date.now()-lastScanMs)/1000));
+ return 'prices '+(s<2?'just fetched':s+'s old');}
+function say(m){const sr=document.getElementById('sr');sr.textContent='';
+ setTimeout(()=>{sr.textContent=m},60);}
 
-document.getElementById('notif-btn').onclick=async e=>{
- const p=await Notification.requestPermission();
- e.target.textContent=p==='granted'?'notifications on':'blocked';};
-if('Notification' in window&&Notification.permission==='granted')
- document.getElementById('notif-btn').textContent='notifications on';
-function notify(o){
- const key=o.pair+'|'+o.combo;
- if(seen.has(key))return;
- seen.add(key);setTimeout(()=>seen.delete(key),15*60*1000);
- if('Notification' in window&&Notification.permission==='granted')
-  new Notification('Arb '+(o.edge*100).toFixed(2)+'%: '+o.pair,
-   {body:o.combo+' — cost '+o.cost+'/$1'});}
+/* ---------- DOM patching ----------
+   Patch in place instead of replacing: a focused button, a hover or an open
+   comparison survives the 5-second refresh. Children carrying data-key are
+   matched by key, so a reorder never turns row A's button into row B's. */
+function morph(a,b){
+ if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
+ if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;return}
+ for(const at of [...a.attributes])if(!b.hasAttribute(at.name))a.removeAttribute(at.name);
+ for(const at of [...b.attributes])if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value);
+ morphKids(a,b);}
+function morphKids(a,b){
+ const byKey=new Map();
+ for(const c of a.children)if(c.dataset&&c.dataset.key)byKey.set(c.dataset.key,c);
+ let i=0;
+ for(const n of [...b.childNodes]){
+  const cur=a.childNodes[i]||null, k=n.nodeType===1&&n.dataset.key;
+  const hit=k?byKey.get(k)
+   :(cur&&!(cur.nodeType===1&&cur.dataset.key)&&cur.nodeName===n.nodeName?cur:null);
+  if(hit){
+   if(hit!==cur){const ae=document.activeElement,had=hit.contains(ae);
+    a.insertBefore(hit,cur);if(had&&document.activeElement!==ae)ae.focus({preventScroll:true});}
+   morph(hit,n);
+  }else a.insertBefore(n,cur);
+  i++;}
+ while(a.childNodes.length>i)a.lastChild.remove();}
+function paint(el,html){
+ if(el._h===html)return;el._h=html;
+ const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content);}
 
-let lastScanMs=null,lastScanClock='',warming=true;
+/* The one row. Every list on the page is made of these. */
+function mrow(o){return `<div class="mrow" data-key="${esc(o.key)}">`
+ +`<div class="fig${o.figCls?' '+o.figCls:''}">${o.fig}${o.sub?`<small>${o.sub}</small>`:''}</div>`
+ +`<div><div class="nm">${o.nm}</div>${o.meta?`<div class="meta">${o.meta}</div>`:''}${o.extra||''}</div>`
+ +`<div class="act">${o.act||''}</div></div>`;}
+const venueLinks=r=>`<a href="${href(r.poly_url)}" target="_blank" rel="noopener">Polymarket ↗</a>`
+ +`<a href="${href(r.kalshi_url)}" target="_blank" rel="noopener">Kalshi ↗</a>`;
+const badge=r=>r.verified?'<span class="badge ver">verified match</span>'
+ :`<button type="button" class="badge" data-act="match" aria-expanded="${openV.has(keyOf(r))}"
+    title="compare both platforms' wording">${esc(Math.round(r.similarity))}% title match</button>`;
+const compare=r=>`<b>Polymarket asks:</b> ${esc(r.pair)}<br><b>Kalshi asks:</b> ${esc(r.kalshi_title||'–')}<br>
+ <b>Closes:</b> Polymarket ${esc((r.poly_end||'?').slice(0,10))} · Kalshi ${esc((r.kalshi_close||'?').slice(0,10))}.
+ If these don't describe the same event, this is not an arb.`;
+
+/* ---------- history, grouped by market ---------- */
+function groups(){
+ if(GD===D)return G;
+ const g=new Map(), now=Date.now();
+ for(const h of D.history||[]){let x=g.get(h.pair);
+  if(!x)g.set(h.pair,x={pair:h.pair,n:0,peak:null,last:'',live:false,durs:[]});
+  x.n++;if(h.peak_edge!=null&&(x.peak==null||h.peak_edge>x.peak))x.peak=h.peak_edge;
+  if((h.first||'')>x.last)x.last=h.first||'';if(h.live)x.live=true;
+  const d=(h.live?now:Date.parse(h.last))-Date.parse(h.first);if(d>=0)x.durs.push(d);}
+ for(const x of g.values()){x.durs.sort((a,b)=>a-b);
+  x.med=x.durs.length?x.durs[x.durs.length>>1]:null;}
+ GD=D;G=g;return g;}
+/* An arb is "suspect" when the evidence says it's a mismatch, not money.
+   Suspect arbs are still shown, flagged; they just don't sound the alarm. */
+function suspicion(r){
+ const x=groups().get(r.pair), prior=x?x.n-(x.live?1:0):0, why=[];
+ if(prior>=REPEAT_FLAG)why.push(`This pair has flashed an edge ${prior} times in the logged history. Repeat flickers are the signature of two markets that don't resolve identically.`);
+ if(r.edge>=SUSPECT_EDGE)why.push(`An edge of ${pctS(r.edge)} is far beyond what real arbs reach after fees${why.length?", which points the same way":". It almost always means the two markets don't resolve identically"}.`);
+ return why.length?why:null;}
+
+/* ---------- the arb slot ---------- */
+let stake=+(localStorage.getItem('stake')||10);
+function sizing(r){const n0=Math.floor(stake/r.cost+1e-9), cap=r.depth!=null&&r.depth<n0;
+ return {n:cap?r.depth:n0,n0,cap};}
+function legHTML(r,l,i,n,cur){
+ const isK=l.platform==='Kalshi', fee=isK?(+r.fee||0):0, each=(+l.price)+fee;
+ let line, sub;
+ if(cur){   /* ended: show what it was and what it is now */
+  const now=(cur.legs||[]).find(x=>x.platform===l.platform&&x.side===l.side);
+  line=`<b>${esc(l.side)}</b> on ${esc(l.platform)}: was <b>$${(+l.price).toFixed(3)}</b>`;
+  sub=now?`now $${(+now.price).toFixed(3)}`:'no current quote';
+ }else{
+  line=`Buy <b>${n} ${esc(l.side)}</b> on ${esc(l.platform)} at <b>$${(+l.price).toFixed(3)}</b>`;
+  sub=n?`≈ ${usd(n*each)} on this leg${fee?` incl. $${fee.toFixed(3)} fee each`:''}`:'';}
+ return `<li><a class="leg" href="${href(l.url)}" target="_blank" rel="noopener" data-act="leg">`
+  +`<span class="n">${i+1}</span><span class="lt">${line}${sub?`<small>${sub}</small>`:''}</span>`
+  +`<span class="go">open<span class="gp"> ${esc(l.platform)}</span> ↗</span></a></li>`;}
+function ticket(r){
+ const k=keyOf(r), now=Date.now(), ci=closesIn(r), sus=suspicion(r);
+ const liveMs=r.since?now-Date.parse(r.since):0, sz=sizing(r);
+ const flags=[];
+ if(sus)flags.push(...sus);
+ const bookUsd=r.depth!=null&&r.cost!=null?r.depth*r.cost:null;
+ if(bookUsd!==null&&bookUsd<25)flags.push(`Thin book: only about $${bookUsd.toFixed(0)} sits at this price on Polymarket. Edges on books this small are often stale quotes that vanish, or fill you when you're already wrong.`);
+ if(liveMs>30*60e3&&r.edge>0.02)flags.push(`This edge has sat unclaimed for ${durTxt(liveMs)}. Real mispricings get taken in seconds; check the two markets actually resolve identically.`);
+ const meta=[r.since?`<span data-since="${esc(r.since)}">live for ${durTxt(liveMs)}</span>`:'',
+  `<span data-age>${ageTxt()}</span>`,
+  ci!==null?`<span${ci<3600e3?' class="w"':''}>settles in ${durTxt(ci)}</span>`:''
+ ].filter(Boolean).join(' · ');
+ const pay=sz.n
+  ?`<b>${sz.n} pair${sz.n>1?'s':''}</b> cost <b>${usd(sz.n*r.cost)}</b> all-in → collect <b>${usd(sz.n)}</b> at resolution <span class="${sus?'w':'pos'}">+${usd(sz.n-+(sz.n*r.cost).toFixed(2))}</span>`
+   +(sz.cap?` <span class="w">· capped: Polymarket's book holds only ${r.depth} at this price, not the ${sz.n0} your stake would buy</span>`:'')
+  :`$${stake} is less than one pair costs ($${f(r.cost)}).`;
+ return `<article class="panel ticket${sus?' sus':''}${now-(arrived.get(k)||0)<1500?' enter':''}" data-key="${esc(k)}">`
+  +`<div class="mrow"><div class="fig ${sus?'w':'pos'}">${pctS(r.edge)}<small>${sus?'edge, only if they match':'edge after fees'}</small></div>`
+  +`<div><h3 class="nm">${esc(r.pair)}</h3><div class="meta">${meta}</div></div>`
+  +`<div class="act"><button type="button" class="ghost" data-act="copy">${(copied.get(k)||0)>now?'copied ✓':'copy plan'}</button></div></div>`
+  +`<ol class="legs">${(r.legs||[]).map((l,i)=>legHTML(r,l,i,sz.n,null)).join('')}</ol>`
+  +`<p class="payout">${pay}</p>`
+  +flags.map(t=>`<p class="flag">${t}</p>`).join('')
+  +`<div class="foot">${badge(r)}<span>cost <b>$${f(r.cost)}</b>/$1 incl. $${f(r.fee)} Kalshi fee + $${f(D.config.slippage)} slippage buffer</span>`
+  +(r.depth!=null?`<span>up to <b>${usd(r.depth*r.edge)}</b> at top of book</span>`:'')+`</div>`
+  +`<div class="vdetail${openV.has(k)?' open':''}">${compare(r)}</div></article>`;}
+function endedTicket(k,e){
+ const r=e.r, cur=D.rows.find(x=>keyOf(x)===k)||{legs:[]};
+ return `<article class="panel ticket ended" data-key="${esc(k)}">`
+  +`<div class="mrow"><div class="fig">ended<small>was ${pctS(r.edge)}</small></div>`
+  +`<div><h3 class="nm">${esc(r.pair)}</h3><div class="meta">${e.lasted!=null?'lasted '+durTxt(e.lasted)+' · ':''}closed ${durTxt(Date.now()-e.at)} ago</div></div>`
+  +`<div class="act"><button type="button" class="ghost" data-act="dismiss">dismiss</button></div></div>`
+  +`<p class="flag">The edge is gone. If you already placed one leg, the other is still linked below; check its current price first, because buying it now may lock in a loss.</p>`
+  +`<ol class="legs">${(r.legs||[]).map((l,i)=>legHTML(r,l,i,0,cur)).join('')}</ol></article>`;}
+function quietPanel(priced,nSus){
+ const me=minEdge(), close=priced.filter(r=>r.edge<me).sort((a,b)=>b.edge-a.edge).slice(0,3);
+ const hist=D.history||[], day=Date.now()-864e5;
+ const recent=hist.filter(h=>Date.parse(h.first)>day);
+ const mk=new Set(recent.map(h=>h.pair)).size;
+ const durs=hist.filter(h=>!h.live&&h.last).map(h=>Date.parse(h.last)-Date.parse(h.first))
+  .filter(x=>x>=0).sort((a,b)=>a-b);
+ const med=durs.length?durs[durs.length>>1]:null, g=groups();
+ const flick=h=>{const x=g.get(h.pair);return (x&&x.n>=REPEAT_FLAG)||(h.peak_edge||0)>=SUSPECT_EDGE;};
+ const nFlick=recent.filter(flick).length;
+ const last=hist.find(h=>!h.live&&!flick(h));
+ const lead=nSus
+  ?`<b>Nothing credible right now.</b> The edge${nSus>1?'s':''} above ${nSus>1?'look':'looks'} like ${nSus>1?'mismatches':'a mismatch'}, not money.`
+  :`<b>No arbitrage right now.</b> That's the normal state.`;
+ const ctx=recent.length?` In the last 24 hours the scanner logged ${recent.length} brief edge${recent.length>1?'s':''} across ${mk} market${mk>1?'s':''}${med!=null?`, typically gone within ${durTxt(med)}`:''}${nFlick>recent.length/2?', most of them from markets that keep flickering':''}.`:'';
+ return `<div class="panel quiet" data-key="~quiet">`
+  +`<p class="say">${lead}${ctx} When a real one appears, this panel becomes a ticket with both orders sized to your stake, and this tab's title changes. Browsers slow down background tabs, so turn on notifications for the fastest ping.</p>`
+  +(last?`<p class="say last">Last one that wasn't a repeat flicker peaked at ${pctS(last.peak_edge||0)} and lasted ${durTxt(Date.parse(last.last)-Date.parse(last.first))}, ${durTxt(Date.now()-Date.parse(last.first))} ago: ${esc(sent(last.pair))}</p>`:'')
+  +`<h3>Closest to the ${(me*100).toFixed(1)}% bar</h3><div class="rows flush">`
+  +(close.map(r=>mrow({key:keyOf(r),fig:pct(r.edge),sub:r.edge>0?'below the bar':'edge',nm:esc(r.pair),
+     meta:`${esc(r.combo||'–')} · ${((me-r.edge)*100).toFixed(2)}¢ per $1 short`,act:venueLinks(r)})).join('')
+   ||'<p class="none">nothing priced yet</p>')+`</div></div>`;}
+function renderArb(){
+ const opps=D.opportunities||[], cred=[], sus=[];
+ for(const r of opps)(suspicion(r)?sus:cred).push(r);
+ /* Ordered by when they appeared, not by edge: a new arrival lands below,
+    never under the pointer of someone already clicking. */
+ const bySince=(a,b)=>(a.since||'').localeCompare(b.since||'');
+ cred.sort(bySince);sus.sort(bySince);
+ const live=new Set(opps.map(keyOf));
+ const gone=[...ended].filter(([k])=>!live.has(k));
+ const priced=D.rows.filter(r=>r.edge!==null);
+ paint(arbBox,[...cred,...sus].slice(0,4).map(ticket).join('')
+  +gone.map(([k,e])=>endedTicket(k,e)).join('')
+  +(cred.length?'':quietPanel(priced,sus.length)));
+ const st=cred.length?'arb':sus.length?'suspect':'quiet';
+ document.body.dataset.state=st;
+ document.body.dataset.n=cred.length||sus.length;
+ /* No percentage in the tab title: it is the one place no caveat fits. */
+ document.title=st==='arb'?`● ${cred.length>1?cred.length+' arbs':'Arb'} live — ArbBot`:'Dashboard — ArbBot';}
+
+/* ---------- the other lists, same row ---------- */
+const dust=document.getElementById('dust'),q=document.getElementById('q');
+function visible(r){
+ if(q.value&&!r.pair.toLowerCase().includes(q.value.toLowerCase()))return false;
+ if(dust.checked){const ps=[r.poly_yes,r.poly_no,r.kalshi_yes,r.kalshi_no];
+  if(ps.some(p=>p===null||p<0.02))return false;}
+ return true;}
+function renderFc(){
+ const fc=D.rows.filter(r=>r.consensus!=null&&visible(r)).sort((a,b)=>b.consensus-a.consensus).slice(0,12);
+ paint(document.getElementById('fc'),fc.map(r=>{
+  const p=r.poly_prob,k=r.kalshi_prob,dis=p!=null&&k!=null?Math.abs(p-k):0;
+  return mrow({key:keyOf(r),fig:(r.consensus*100).toFixed(0)+'%',sub:'blended',nm:esc(r.pair),
+   meta:[p!=null?`Polymarket <b>${(p*100).toFixed(0)}%</b>`:'',k!=null?`Kalshi <b>${(k*100).toFixed(0)}%</b>`:'',
+    dis>0.15?`<span class="w">venues ${(dis*100).toFixed(0)} pts apart: may not be the same event</span>`:''].filter(Boolean).join(' · '),
+   extra:`<div class="pbar" aria-hidden="true"><div class="fill" style="width:${(r.consensus*100).toFixed(1)}%"></div>`
+    +(p!=null?`<span class="tick tp" style="left:${(p*100).toFixed(1)}%"></span>`:'')
+    +(k!=null?`<span class="tick tk" style="left:${(k*100).toFixed(1)}%"></span>`:'')+`</div>`});}).join('')
+  ||'<p class="none">no liquid pairs to forecast yet</p>');}
+function renderEv(){
+ const evs=D.rows.filter(r=>r.ev_bet&&visible(r)).sort((a,b)=>b.ev_bet.ev-a.ev_bet.ev).slice(0,8);
+ paint(document.getElementById('ev'),evs.map(r=>{
+  const b=r.ev_bet, url=b.platform==='Kalshi'?r.kalshi_url:r.poly_url, exp=stake/b.price*b.ev;
+  return mrow({key:keyOf(r),fig:'+'+(b.ev*100).toFixed(1)+'¢',figCls:'pos',sub:'EV / contract',nm:esc(r.pair),
+   meta:`Buy <b>${esc(b.side)}</b> on ${esc(b.platform)} at $${b.price.toFixed(3)} · fair $${b.fair.toFixed(3)} · wins ${(b.fair*100).toFixed(0)}% if fair is right · <span class="pos">+${usd(exp)}</span> expected on $${stake}`,
+   act:`<a href="${href(url)}" target="_blank" rel="noopener">open ${esc(b.platform)} ↗</a>`});}).join('')
+  ||`<p class="none">None clearing the bar right now (EV ≥ ${(D.config.ev_min*100).toFixed(0)}¢ per contract after fees, win probability ≥ ${(D.config.ev_min_prob*100).toFixed(0)}%). Even a ${(D.config.ev_min_prob*100).toFixed(0)}% bet loses ${(100-D.config.ev_min_prob*100).toFixed(0)}% of the time.</p>`);}
+function renderLog(){
+ const hist=D.history||[], g=groups();
+ const gl=[...g.values()].sort((a,b)=>(b.live-a.live)||b.last.localeCompare(a.last)).slice(0,15);
+ paint(document.getElementById('hist'),gl.length
+  ?`<p class="cap">${hist.length} episodes across ${g.size} market${g.size>1?'s':''} in the retained history (newest first; the full record is in the CSV export).</p>`
+   +gl.map(x=>mrow({key:x.pair,fig:pct(x.peak),sub:'peak edge',nm:esc(x.pair),
+    meta:[x.n>1?`seen <b>${x.n} times</b>`:'seen once',x.med!=null?`typically lasts ${durTxt(x.med)}`:'',
+     `last ${durTxt(Date.now()-Date.parse(x.last))} ago`,
+     x.n>=REPEAT_FLAG?'<span class="w">repeat flicker: usually two markets that resolve differently</span>':''].filter(Boolean).join(' · '),
+    act:x.live?'<span class="pos">● live</span>':'<span class="muted">ended</span>'})).join('')
+  :'<p class="none">No opportunities logged yet. They\\'ll appear here grouped by market, with how often each one recurs.</p>');}
+
+/* sortable columns */
+let sortKey='edge',sortAsc=false;
+document.querySelectorAll('#watch th[data-k]').forEach(th=>{
+ const apply=()=>{const k=th.dataset.k;
+  if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==='pair');}
+  document.querySelectorAll('#watch th').forEach(t=>{t.classList.remove('sorted','asc');t.removeAttribute('aria-sort');});
+  th.classList.add('sorted');if(sortAsc)th.classList.add('asc');
+  th.setAttribute('aria-sort',sortAsc?'ascending':'descending');
+  forceOrder=true;render();};
+ th.onclick=apply;
+ th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();apply();}};});
+function sortRows(rows){const nil=sortAsc?Infinity:-Infinity;
+ return rows.slice().sort((a,b)=>{
+  if(sortKey==='pair')return sortAsc?a.pair.localeCompare(b.pair):b.pair.localeCompare(a.pair);
+  let va=a[sortKey],vb=b[sortKey];va=va==null?nil:+va;vb=vb==null?nil:+vb;
+  return sortAsc?va-vb:vb-va;});}
+function renderWatch(){
+ const tb=document.querySelector('#watch tbody'), box=tb.closest('.tablebox');
+ let rows=sortRows(D.rows.filter(visible));
+ /* Hold the order still while the pointer or focus is in the table, so the
+    link under the cursor can't turn into a different market's link. */
+ if(!forceOrder&&(box.matches(':hover')||box.contains(document.activeElement))){
+  const idx=new Map(watchOrder.map((k,i)=>[k,i]));
+  rows.sort((a,b)=>(idx.get(keyOf(a))??1e9)-(idx.get(keyOf(b))??1e9));}
+ forceOrder=false;watchOrder=rows.map(keyOf);
+ document.getElementById('count').textContent=rows.length+' of '+D.rows.length+' pairs shown';
+ paint(tb,rows.map(r=>{const k=keyOf(r);
+  return `<tr data-key="${esc(k)}"><td class="q">${esc(r.pair)}</td>`
+   +`<td class="match" data-l="match">${badge(r)}</td>`
+   +`<td class="num py" data-l="poly yes">${f(r.poly_yes)}</td><td class="num pn" data-l="poly no">${f(r.poly_no)}</td>`
+   +`<td class="num ky" data-l="kalshi yes">${f(r.kalshi_yes)}</td><td class="num kn" data-l="kalshi no">${f(r.kalshi_no)}</td>`
+   +`<td class="combo" data-l="best combo">${esc(r.combo)||'–'}</td>`
+   +`<td class="num cost" data-l="cost/$1">${f(r.cost)}</td><td class="num edge" data-l="edge">${pct(r.edge)}</td>`
+   +`<td class="links"><a href="${href(r.poly_url)}" target="_blank" rel="noopener">poly</a> · `
+   +`<a href="${href(r.kalshi_url)}" target="_blank" rel="noopener">kalshi</a></td></tr>`
+   +(openV.has(k)?`<tr class="detail" data-key="${esc(k)}#d"><td colspan="10">${compare(r)}</td></tr>`:'');}).join('')
+  ||'<tr><td colspan="10" class="muted">nothing matches the current filters</td></tr>');}
+
+function render(){if(!D)return;renderArb();renderFc();renderEv();renderWatch();renderLog();tick();}
+
+/* ---------- transitions: the only things worth announcing ---------- */
+function notify(r){
+ if(!('Notification' in window)||Notification.permission!=='granted')return;
+ new Notification('Arb live: '+r.pair,{body:pctS(r.edge)+' after fees · '+r.combo
+  +' · unverified match, check both rulebooks'});}
+function ingest(d){
+ D=d;const now=Date.now(), live=new Map((d.opportunities||[]).map(r=>[keyOf(r),r])), msgs=[];
+ if(prevLive){
+  for(const [k,r] of live)if(!prevLive.has(k)){arrived.set(k,now);ended.delete(k);
+   if(!suspicion(r)){msgs.push(`New arbitrage, ${pctS(r.edge)} after fees: ${sent(r.pair)}`);notify(r);}}
+  for(const [k,r] of prevLive)if(!live.has(k)){
+   ended.set(k,{r,at:now,lasted:r.since?now-Date.parse(r.since):null});
+   if(!suspicion(r))msgs.push(`Arbitrage ended: ${sent(r.pair)}`);}}
+ prevLive=live;
+ for(const [k,e] of ended){
+  const el=arbBox.querySelector(`[data-key="${CSS.escape(k)}"]`);
+  const held=engaged.has(k)||(el&&(el.contains(document.activeElement)||el.matches(':hover')));
+  if(!held&&now-e.at>GRACE)ended.delete(k);}
+ for(const [k,t] of arrived)if(now-t>60e3)arrived.delete(k);
+ for(const [k,t] of copied)if(now>t)copied.delete(k);
+ const keys=new Set(d.rows.map(keyOf));
+ for(const k of openV)if(!keys.has(k))openV.delete(k);
+ if(msgs.length)say(msgs.join(' '));}
+
+/* one delegated handler for every row's controls */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-act]');if(!t||!D)return;
+ const host=t.closest('[data-key]');if(!host)return;
+ const k=host.dataset.key.replace(/#d$/,''), act=t.dataset.act;
+ if(act==='leg'){engaged.add(k);return;}
+ if(act==='match'){openV.has(k)?openV.delete(k):openV.add(k);render();return;}
+ if(act==='dismiss'){ended.delete(k);engaged.delete(k);render();
+  document.getElementById('opps-h').focus();return;}
+ if(act==='copy'){const r=(D.opportunities||[]).find(x=>keyOf(x)===k);if(!r)return;
+  engaged.add(k);
+  navigator.clipboard.writeText(planText(r)).then(()=>{
+   copied.set(k,Date.now()+1600);render();setTimeout(render,1700);},()=>{});}});
+function planText(r){const {n}=sizing(r);
+ return [r.pair,...(r.legs||[]).map((l,i)=>`${i+1}. Buy ${n} ${l.side} on ${l.platform} at $${(+l.price).toFixed(3)}: ${l.url}`),
+  `Cost $${f(r.cost)}/$1 after fees · edge ${pctS(r.edge)} · collect ${usd(n)} at resolution`,
+  'Unverified match: check both rulebooks before trading.'].join('\\n');}
+
+/* ---------- nav status: the glance answer ---------- */
 function tick(){
  const box=document.getElementById('updated'),txt=document.getElementById('upd-text');
- if(lastScanMs===null){if(warming)txt.textContent='scanner warming up — first prices in a few seconds…';return}
- const s=Math.max(0,Math.round((Date.now()-lastScanMs)/1000));
- const stale=s>30;box.classList.toggle('stale',stale);
- txt.innerHTML=stale?`stale — last update <b>${s}s ago</b> (${lastScanClock} UTC)`
-  :`live · updated <b>${s<2?'just now':s+'s ago'}</b> · ${lastScanClock} UTC`;
+ if(lastScanMs===null){txt.textContent=warming?'scanner warming up…':'connecting…';return}
+ const s=Math.max(0,Math.round((Date.now()-lastScanMs)/1000)), stale=lost||s>30;
+ box.classList.toggle('stale',stale);
+ const st=document.body.dataset.state, n=+document.body.dataset.n||0;
+ const lead=st==='arb'?`<b class="pos">${n} arb${n>1?'s':''} live</b> · `
+  :st==='suspect'?`<b class="w">${n} likely mismatch${n>1?'es':''}</b> · `:'scanning · ';
+ txt.innerHTML=lost?`connection lost, retrying · last update <b>${s}s ago</b>`
+  :stale?`stale · last update <b>${s}s ago</b> (${lastScanClock} UTC)`
+  :`${lead}updated <b>${s<2?'just now':s+'s ago'}</b> · ${lastScanClock} UTC`;
  document.querySelectorAll('[data-since]').forEach(el=>{
   el.textContent='live for '+durTxt(Date.now()-Date.parse(el.dataset.since))});
-}
+ const age=ageTxt();document.querySelectorAll('[data-age]').forEach(el=>{el.textContent=age});}
 setInterval(tick,1000);
 
+const nb=document.getElementById('notif-btn');
+if(!('Notification' in window))nb.hidden=true;
+else{if(Notification.permission==='granted')nb.textContent='notifications on';
+ nb.onclick=async()=>{const p=await Notification.requestPermission();
+  nb.textContent=p==='granted'?'notifications on':'blocked';};}
+
 /* stake selector */
-let stake=+(localStorage.getItem('stake')||10);
 const seg=document.getElementById('seg'),stakeIn=document.getElementById('stakeIn');
 function paintStake(){
  seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.s===stake));
@@ -493,214 +837,44 @@ seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
 stakeIn.oninput=()=>{const v=Math.max(1,Math.floor(+stakeIn.value||0));
  if(v>=1){stake=v;localStorage.setItem('stake',stake);paintStake();render();}};
 paintStake();
-
-function legRow(l,i){return `<div class="leg"><span class="n">${i+1}</span>
- <span>Buy <b>${esc(l.side)}</b> on ${esc(l.platform)} @ <b>$${(+l.price).toFixed(3)}</b></span>
- <a href="${esc(l.url)}" target="_blank">open ↗</a></div>`;}
-
-function payoutRow(r){
- const back=stake/r.cost, profit=back-stake;
- return `<div class="leg payout"><span class="n">$</span>
-  <span>stake <b>$${stake}</b> → collect <b>$${back.toFixed(2)}</b> at resolution</span>
-  <span class="pos" style="margin-left:auto;font-weight:700">+$${profit.toFixed(2)}</span></div>`;}
-
-function planText(r){
- return r.pair+'\\n'+(r.legs||[]).map((l,i)=>
-  `${i+1}. Buy ${l.side} on ${l.platform} @ $${(+l.price).toFixed(3)} — ${l.url}`).join('\\n')
-  +`\\nCost $${f(r.cost)}/$1 · edge ${(r.edge*100).toFixed(2)}%`;}
-
-function topCard(r,i){
- const ci=closesIn(r);
- const liveMs=r.since?Date.now()-Date.parse(r.since):0;
- const bookUsd=r.depth!==null&&r.cost!==null?r.depth*r.cost:null;
- const cap=r.depth!==null?r.depth*r.edge:null;
- const flags=[];
- if(bookUsd!==null&&bookUsd<25)flags.push(
-  '⚠ thin book (~$'+bookUsd.toFixed(0)+' on the small side) — edges this size are usually stale quotes that vanish or fill you when you\\'re already wrong');
- if(liveMs>30*60*1000&&r.edge>0.02)flags.push(
-  '⚠ this edge has sat unclaimed for '+durTxt(liveMs)+' — real mispricings get taken in seconds; double-check the two markets actually resolve identically');
- return `<div class="panel op${i===0?' first':''}" data-pair="${esc(r.pair)}"><div class="rank">${i+1}</div>
-  <div class="edgeRow"><span class="edge pos">+${(r.edge*100).toFixed(2)}%</span>
-   ${r.since?`<span class="chip" data-since="${esc(r.since)}">live</span>`:''}
-   ${ci!==null?`<span class="chip${ci<3600e3?' warn':''}">closes in ${durTxt(ci)}${ci<3600e3?' ⚠':''}</span>`:''}</div>
-  <div class="name">${esc(r.pair)}</div>
-  <div class="legs">${(r.legs||[]).map(legRow).join('')}${payoutRow(r)}</div>
-  ${flags.map(t=>`<div class="flag">${t}</div>`).join('')}
-  <div class="foot">${badge(r)}
-   · up to <b>$${cap===null?'–':cap.toFixed(2)}</b> extractable at top of book
-   · cost $${f(r.cost)} <span class="muted">(incl. $${f(r.fee)} fee + $${f(D?.config?.slippage)} slip)</span>
-   <button class="ghost copy" data-pair="${esc(r.pair)}">copy plan</button></div>
-  <div class="vdetail${openV.has(r.pair)?' open':''}"><b>Polymarket asks:</b> ${esc(r.pair)}<br>
-   <b>Kalshi asks:</b> ${esc(r.kalshi_title||'–')}<br>
-   <b>Closes:</b> Poly ${esc((r.poly_end||'?').slice(0,10))} · Kalshi ${esc((r.kalshi_close||'?').slice(0,10))}
-   — if these don't describe the same event, this is NOT an arb.</div></div>`;}
-
-function emptyState(priced){
- const c=priced.slice(0,3).map(r=>
-  `<div>${pct(r.edge)} — ${esc(r.pair)} <span class="muted">(${esc(r.combo)||'–'})</span></div>`).join('');
- return `<div class="panel empty" style="grid-column:1/-1">
-  <b>No profitable arbs right now.</b> That's normal: real post-fee edges appear a
-  few times a day and last seconds. You'll get a browser or Discord ping when one shows up.
-  <div class="closest"><span class="muted">Closest to flipping positive:</span>${c||' none priced yet'}</div></div>`;}
-
-document.getElementById('top3').addEventListener('click',e=>{
- const cp=e.target.closest('button.copy');
- if(cp){const r=(D?.rows||[]).find(x=>x.pair===cp.dataset.pair);
-  if(r){navigator.clipboard.writeText(planText(r)).then(()=>{
-   cp.textContent='copied ✓';setTimeout(()=>{cp.textContent='copy plan'},1500);});}
-  return;}
- const b=e.target.closest('.badge');if(!b)return;
- const pair=b.closest('.op')?.dataset.pair;if(!pair)return;
- openV.has(pair)?openV.delete(pair):openV.add(pair);render();});
-
-const dust=document.getElementById('dust'),q=document.getElementById('q');
 dust.checked=(localStorage.getItem('dust')??'1')==='1';
 dust.onchange=()=>{localStorage.setItem('dust',dust.checked?'1':'0');render()};
 q.oninput=()=>render();
-let D=null;
 
-/* sortable columns */
-let sortKey='edge',sortAsc=false;
-document.querySelectorAll('#watch th[data-k]').forEach(th=>{
- const apply=()=>{
-  const k=th.dataset.k;
-  if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=(k==='pair');}
-  document.querySelectorAll('#watch th').forEach(t=>{
-   t.classList.remove('sorted','asc');t.removeAttribute('aria-sort');});
-  th.classList.add('sorted');if(sortAsc)th.classList.add('asc');
-  th.setAttribute('aria-sort',sortAsc?'ascending':'descending');
-  render();};
- th.onclick=apply;
- th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();apply();}};});
-
-function visible(r){
- if(q.value&&!r.pair.toLowerCase().includes(q.value.toLowerCase()))return false;
- if(dust.checked){
-  const ps=[r.poly_yes,r.poly_no,r.kalshi_yes,r.kalshi_no];
-  if(ps.some(p=>p===null||p<0.02))return false;}
- return true;}
-
-function sortRows(rows){
- const nil=sortAsc?Infinity:-Infinity;
- return rows.slice().sort((a,b)=>{
-  let va=a[sortKey],vb=b[sortKey];
-  if(sortKey==='pair')return sortAsc?a.pair.localeCompare(b.pair):b.pair.localeCompare(a.pair);
-  va=va===null||va===undefined?nil:+va;vb=vb===null||vb===undefined?nil:+vb;
-  return sortAsc?va-vb:vb-va;});}
-
-function render(){
- if(!D)return;const d=D;
- const priced=d.rows.filter(r=>r.edge!==null);
- const pos=priced.filter(r=>r.edge>0);
- document.getElementById('top3').innerHTML=
-  pos.length?pos.slice(0,3).map(topCard).join(''):emptyState(priced);
-
- /* Only profitable edges on genuinely soon-closing markets belong here.
-    A negative edge is never something to act on, and a market 800 days out
-    is not "closing soon" — both made this section actively misleading. */
- const SOON=72*3600e3;
- const tta=priced.filter(r=>{const ci=closesIn(r);
-   return r.edge>0&&ci!==null&&ci>0&&ci<=SOON;}).slice(0,3);
- document.getElementById('tta').innerHTML=tta.length?tta.map(r=>{
-  const ci=closesIn(r);
-  return `<div class="ttaRow"><span class="e pos">+${(r.edge*100).toFixed(2)}%</span>
-   <span class="nm">${esc(r.pair)}</span>
-   <span class="cl">${esc(r.combo)||''} · settles in ${durTxt(ci)}</span>
-   <span><a href="${esc(r.poly_url)}" target="_blank">poly</a> ·
-    <a href="${esc(r.kalshi_url)}" target="_blank">kalshi</a></span></div>`;}).join('')
-  :'<div class="ttaRow muted">nothing profitable settling in the next 72 hours</div>';
-
- /* forecasts: blended market-implied probabilities */
- const fc=d.rows.filter(r=>r.consensus!==null&&visible(r))
-   .slice().sort((a,b)=>b.consensus-a.consensus).slice(0,12);
- document.getElementById('fc').innerHTML=fc.map(r=>{
-  const dis=r.poly_prob!==null&&r.kalshi_prob!==null
-    ?Math.abs(r.poly_prob-r.kalshi_prob):0;
-  return `<div class="fcRow">
-   <div class="fcName">${esc(r.pair)}${dis>0.15
-     ?' <span class="chip warn" title="the venues disagree a lot — the pair may not be equivalent">venues disagree ⚠</span>':''}</div>
-   <div class="pbar"><div class="fill" style="width:${(r.consensus*100).toFixed(1)}%"></div>
-    ${r.poly_prob!==null?`<span class="tick tp" style="left:${(r.poly_prob*100).toFixed(1)}%" title="Polymarket ${(r.poly_prob*100).toFixed(0)}%"></span>`:''}
-    ${r.kalshi_prob!==null?`<span class="tick tk" style="left:${(r.kalshi_prob*100).toFixed(1)}%" title="Kalshi ${(r.kalshi_prob*100).toFixed(0)}%"></span>`:''}</div>
-   <div class="fcPct">${(r.consensus*100).toFixed(0)}%</div></div>`;}).join('')
-  ||'<div class="fcRow muted">no liquid pairs to forecast yet</div>';
-
- /* +EV value bets */
- const evs=d.rows.filter(r=>r.ev_bet&&visible(r))
-   .slice().sort((a,b)=>b.ev_bet.ev-a.ev_bet.ev).slice(0,8);
- document.querySelector('#ev tbody').innerHTML=evs.map(r=>{
-  const b=r.ev_bet, url=b.platform==='Kalshi'?r.kalshi_url:r.poly_url;
-  const contracts=stake/b.price, exp=contracts*b.ev;
-  return `<tr><td data-l="bet">Buy <b>${esc(b.side)}</b> on ${esc(b.platform)}</td>
-   <td class="q">${esc(r.pair)}</td>
-   <td class="num" data-l="price">$${b.price.toFixed(3)}</td>
-   <td class="num" data-l="fair">$${b.fair.toFixed(3)}</td>
-   <td class="num pos" data-l="ev">+$${b.ev.toFixed(3)}</td>
-   <td class="num pos" data-l="expected">+$${exp.toFixed(2)} on $${stake}</td>
-   <td class="num" data-l="win prob">${(b.fair*100).toFixed(0)}%</td>
-   <td><a href="${esc(url)}" target="_blank">open ↗</a></td></tr>`;}).join('')
-  ||`<tr><td colspan="8" class="muted">none clearing the bar right now
-    (EV ≥ ${(d.config.ev_min*100).toFixed(0)}¢/contract after fees, win prob ≥
-    ${(d.config.ev_min_prob*100).toFixed(0)}%) — a ${(d.config.ev_min_prob*100).toFixed(0)}%
-    bet still loses ${(100-d.config.ev_min_prob*100).toFixed(0)}% of the time</td></tr>`;
-
- const rows=sortRows(d.rows.filter(visible));
- document.getElementById('count').textContent=
-  rows.length+' of '+d.rows.length+' pairs shown';
- document.querySelector('#watch tbody').innerHTML=rows.map(r=>{
-  const changed=prevCost.has(r.pair)&&prevCost.get(r.pair)!==r.cost;
-  prevCost.set(r.pair,r.cost);
-  return `<tr${changed?' class="flash"':''}><td class="q">${esc(r.pair)}</td>
-   <td class="match" data-l="match">${badge(r)}</td>
-   <td class="num py" data-l="poly yes">${f(r.poly_yes)}</td>
-   <td class="num pn" data-l="poly no">${f(r.poly_no)}</td>
-   <td class="num ky" data-l="kalshi yes">${f(r.kalshi_yes)}</td>
-   <td class="num kn" data-l="kalshi no">${f(r.kalshi_no)}</td>
-   <td class="combo" data-l="best combo">${esc(r.combo)||'–'}</td>
-   <td class="num cost" data-l="cost/$1">${f(r.cost)}</td>
-   <td class="num edge" data-l="edge">${pct(r.edge)}</td>
-   <td class="links"><a href="${esc(r.poly_url)}" target="_blank">poly</a> ·
-    <a href="${esc(r.kalshi_url)}" target="_blank">kalshi</a></td></tr>`}).join('')
-  ||'<tr><td colspan="10" class="muted">nothing matches the current filters</td></tr>';
- document.querySelector('#hist tbody').innerHTML=(d.history||[]).slice(0,30).map(h=>{
-  const dur=Date.parse(h.last)-Date.parse(h.first);
-  return `<tr><td data-l="started">${esc((h.first||'').replace('T',' ').slice(5,19))}</td>
-   <td class="q">${esc(h.pair)}</td><td class="combo" data-l="combo">${esc(h.combo)}</td>
-   <td class="num edge" data-l="peak edge">${pct(h.peak_edge)}</td>
-   <td class="num cost" data-l="lasted">${h.live?durTxt(Date.now()-Date.parse(h.first)):durTxt(dur)}</td>
-   <td class="match" data-l="status">${h.live?'<span class="pos">● live</span>':'<span class="muted">ended</span>'}</td></tr>`}).join('')
-  ||'<tr><td colspan="6" class="muted">no opportunities logged yet — they\\'ll appear here with peak edge and duration</td></tr>';
- tick();
-}
-
-async function refresh(){
- let d;try{d=await(await fetch('/api/state')).json()}catch(e){
-  document.getElementById('upd-text').textContent='connection lost';
-  document.getElementById('updated').classList.add('stale');
-  document.getElementById('dot').className='dot err';return}
- document.getElementById('dot').className=d.status==='ok'?'dot':'dot err';
- if(d.last_scan){lastScanMs=Date.parse(d.last_scan);
-  lastScanClock=d.last_scan.replace('T',' ').slice(11,19);warming=false}
- tick();
- D=d;render();
- d.opportunities.forEach(notify);
- const pts=d.edge_series.map(p=>({x:p.t,y:p.edge}));
- if(!chart){chart=new Chart(document.getElementById('chart'),{type:'line',
+/* chart: redrawn only when the per-minute series actually changes */
+function drawChart(){
+ if(!window.Chart||!D)return;
+ const s=D.edge_series||[], z=s[s.length-1], sig=s.length+'|'+(z?z.t+'|'+z.edge:'');
+ if(sig===chartSig)return;chartSig=sig;
+ const pts=s.map(p=>({x:p.t,y:p.edge}));
+ if(chart){chart.data.datasets[0].data=pts;chart.update('none');return}
+ chart=new Chart(document.getElementById('chart'),{type:'line',
   data:{datasets:[{label:'best edge',data:pts,borderColor:'#4f97ee',borderWidth:2,
    pointRadius:0,pointHitRadius:8,backgroundColor:'rgba(79,151,238,.10)',
    fill:true,tension:.35,spanGaps:true}]},
   options:{maintainAspectRatio:false,animation:false,
    parsing:{xAxisKey:'x',yAxisKey:'y'},interaction:{mode:'index',intersect:false},
-   scales:{x:{ticks:{color:'#66748f',maxTicksLimit:10,font:{size:10}},grid:{display:false},
+   scales:{x:{ticks:{color:'#8496b3',maxTicksLimit:10,font:{size:10}},grid:{display:false},
     border:{color:'rgba(255,255,255,.14)'}},
-    y:{ticks:{color:'#66748f',font:{size:10},callback:v=>v+'%'},
+    y:{ticks:{color:'#8496b3',font:{size:10},callback:v=>v+'%'},
      grid:{color:'rgba(255,255,255,.05)'},border:{display:false}}},
    plugins:{legend:{display:false},
     tooltip:{backgroundColor:'#0d1526',borderColor:'rgba(255,255,255,.16)',borderWidth:1,
      titleColor:'#a9b7d0',bodyColor:'#eef3fb',padding:10,displayColors:false,
      callbacks:{label:c=>'best edge '+c.parsed.y+'%'}}}}});}
- else{chart.data.datasets[0].data=pts;chart.update('none')}
-}
+window.addEventListener('load',drawChart);
+
+async function refresh(){
+ let d;
+ try{const res=await fetch('/api/state',{cache:'no-store'});
+  if(!res.ok)throw new Error('HTTP '+res.status);d=await res.json();}
+ catch(e){if(!lost){lost=true;say('Lost connection to the scanner. Retrying every 5 seconds.');}
+  document.getElementById('dot').className='dot err';tick();return}
+ if(lost){lost=false;say('Reconnected to the scanner.');}
+ document.getElementById('dot').className=d.status==='ok'?'dot':'dot err';
+ if(d.last_scan){lastScanMs=Date.parse(d.last_scan);
+  lastScanClock=d.last_scan.replace('T',' ').slice(11,19);warming=false}
+ ingest(d);render();drawChart();}
 refresh();setInterval(refresh,5000);
 </script></body></html>"""
 
