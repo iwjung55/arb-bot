@@ -25,7 +25,7 @@ All tunable in `config.yaml`.
 ## Quick start
 
 ```bash
-git clone <your-repo-url> && cd arb-bot     # or just cd arb-bot
+git clone https://github.com/iwjung55/arb-bot.git && cd arb-bot
 python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
@@ -71,10 +71,17 @@ equivalent markets on both platforms (fuzzy title match), polls both order
 books, and shows live price gaps + post-fee arb edges with a history and
 chart. It is **tracker-only**: no keys, no orders, ever.
 
-Run it locally:
+Run it yourself (Python 3.10+, no accounts or API keys needed):
 ```bash
-python -m arb_bot.server         # http://127.0.0.1:8080
+git clone https://github.com/iwjung55/arb-bot.git && cd arb-bot
+python3 -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+python -m arb_bot.server         # then open http://localhost:8080/dashboard
 ```
+The first prices appear within a few seconds; the full market scan takes
+about a minute. History is saved to `arbbot.db` in the folder you run it
+from, so charts and the opportunity log keep growing across restarts. Use
+`PORT=8090 python -m arb_bot.server` if 8080 is already taken.
 
 Deploy it (pick one):
 
