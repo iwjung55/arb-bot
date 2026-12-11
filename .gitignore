@@ -9,3 +9,5 @@ venv/
 .claude/
 arbbot.db
 .impeccable/live/
+.venv/
+.pkgroot/
