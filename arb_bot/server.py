@@ -20,6 +20,7 @@ All tunables are env vars (defaults in parentheses):
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import logging
 import os
 import threading
@@ -597,6 +598,28 @@ TRACKER.start()
 @app.before_request
 def _ensure_tracker():
     TRACKER.start()   # no-op unless this process hasn't started one yet
+
+
+_GZIP_TYPES = {"application/json", "text/html", "text/csv"}
+
+
+@app.after_request
+def _gzip(resp):
+    """Compress HTML/JSON. /api/state is ~85 KB of repetitive JSON polled
+    every 5 s; gzip makes it ~5 KB, which is the difference between a
+    snappy page and 'connection lost' over a slow link or tunnel."""
+    if (resp.status_code != 200 or resp.is_streamed or resp.direct_passthrough
+            or resp.mimetype not in _GZIP_TYPES
+            or "Content-Encoding" in resp.headers
+            or "gzip" not in request.headers.get("Accept-Encoding", "")):
+        return resp
+    data = resp.get_data()
+    if len(data) < 1024:
+        return resp
+    resp.set_data(gzip.compress(data, 5))
+    resp.headers["Content-Encoding"] = "gzip"
+    resp.vary.add("Accept-Encoding")
+    return resp
 
 
 def run(port: int | None = None):
