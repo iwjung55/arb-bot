@@ -282,6 +282,13 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .ticket .fig{font-size:40px;letter-spacing:-.035em;line-height:1}
  .ticket .fig small{font-size:11.5px;margin-top:9px}
  .ticket .nm{font-size:16.5px;font-weight:620;letter-spacing:-.012em;line-height:1.35;margin:1px 0 0}
+ /* Both venues' questions, always visible: unverified matching is the
+    central risk, so the wording is never behind a click on a ticket. */
+ .ticket .nm2{font-size:14px;font-weight:500;color:var(--ink2);line-height:1.4;margin:4px 0 0;
+  overflow-wrap:anywhere}
+ .ticket .vn{display:inline-block;min-width:76px;font-size:11.5px;font-weight:650;color:var(--ink3);
+  letter-spacing:.01em;margin-right:6px;vertical-align:.08em}
+ @media (max-width:700px){.ticket .vn{display:block;min-width:0;margin:0 0 1px}}
  .legs{list-style:none;margin:0;padding:0;display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .leg{display:flex;align-items:center;gap:12px;height:100%;padding:13px 15px;
@@ -588,6 +595,7 @@ function groups(){
    Suspect arbs are still shown, flagged; they just don't sound the alarm. */
 function suspicion(r){
  const x=groups().get(r.pair), prior=x?x.n-(x.live?1:0):0, why=[];
+ if(r.mismatch)why.push(r.mismatch);   /* server: titles name different deadlines */
  if(prior>=REPEAT_FLAG)why.push(`This pair has flashed an edge ${prior} times in the logged history. Repeat flickers are the signature of two markets that don't resolve identically.`);
  if(r.edge>=SUSPECT_EDGE)why.push(`An edge of ${pctS(r.edge)} is far beyond what real arbs reach after fees${why.length?", which points the same way":". It almost always means the two markets don't resolve identically"}.`);
  return why.length?why:null;}
@@ -625,13 +633,16 @@ function ticket(r){
   ?`<b>${sz.n} pair${sz.n>1?'s':''}</b> cost <b>${usd(sz.n*r.cost)}</b> all-in → collect <b>${usd(sz.n)}</b> at resolution <span class="${sus?'w':'pos'}">+${usd(sz.n-+(sz.n*r.cost).toFixed(2))}</span>`
    +(sz.cap?` <span class="w">· capped: Polymarket's book holds only ${r.depth} at this price, not the ${sz.n0} your stake would buy</span>`:'')
   :`$${stake} is less than one pair costs ($${f(r.cost)}).`;
- return `<article class="panel ticket${sus?' sus':''}${now-(arrived.get(k)||0)<1500?' enter':''}" data-key="${esc(k)}">`
+ const flagsHTML=flags.map(t=>`<p class="flag">${t}</p>`).join('');
+ return `<article class="panel ticket${sus?' sus':''}${!sus&&now-(arrived.get(k)||0)<1500?' enter':''}" data-key="${esc(k)}">`
   +`<div class="mrow"><div class="fig ${sus?'w':'pos'}">${pctS(r.edge)}<small>${sus?'edge, only if they match':'edge after fees'}</small></div>`
-  +`<div><h3 class="nm">${esc(r.pair)}</h3><div class="meta">${meta}</div></div>`
+  +`<div><h3 class="nm"><span class="vn">Polymarket</span>${esc(r.pair)}</h3>`
+  +`<p class="nm2"><span class="vn">Kalshi</span>${esc(r.kalshi_title||'–')}</p><div class="meta">${meta}</div></div>`
   +`<div class="act"><button type="button" class="ghost" data-act="copy">${(copied.get(k)||0)>now?'copied ✓':'copy plan'}</button></div></div>`
+  +(sus?flagsHTML:'')
   +`<ol class="legs">${(r.legs||[]).map((l,i)=>legHTML(r,l,i,sz.n,null)).join('')}</ol>`
   +`<p class="payout">${pay}</p>`
-  +flags.map(t=>`<p class="flag">${t}</p>`).join('')
+  +(sus?'':flagsHTML)
   +`<div class="foot">${badge(r)}<span>cost <b>$${f(r.cost)}</b>/$1 incl. $${f(r.fee)} Kalshi fee + $${f(D.config.slippage)} slippage buffer</span>`
   +(r.depth!=null?`<span>up to <b>${usd(r.depth*r.edge)}</b> at top of book</span>`:'')+`</div>`
   +`<div class="vdetail${openV.has(k)?' open':''}">${compare(r)}</div></article>`;}

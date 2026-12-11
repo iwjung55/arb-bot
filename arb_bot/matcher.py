@@ -6,7 +6,10 @@ the entry into config.yaml under `pairs`.
 """
 from __future__ import annotations
 
+import calendar
+import datetime as dt
 import logging
+import re
 
 import yaml
 from rapidfuzz import fuzz, process
@@ -54,6 +57,84 @@ def title_conflict(a: str, b: str) -> bool:
 
     return not (all(matched(x, rb) for x in ra)
                 and all(matched(y, ra) for y in rb))
+
+
+_MONTHS = ["january", "february", "march", "april", "may", "june", "july",
+           "august", "september", "october", "november", "december"]
+_MON_NUM = {**{m: i for i, m in enumerate(_MONTHS, 1)},
+            **{m[:3]: i for i, m in enumerate(_MONTHS, 1)}, "sept": 9}
+# Full month names before abbreviations, "sept" before "sep": regex
+# alternation takes the first branch that fits.
+_MON_RE = "|".join(_MONTHS + ["sept"] + [m[:3] for m in _MONTHS])
+_DEADLINE_RE = re.compile(
+    r"\b(?P<kw>by the end of|by end of|end of|before|by|until|through|in|on)\s+"
+    r"(?:(?P<mon>" + _MON_RE + r")\.?\s+"
+    r"(?:(?P<day>\d{1,2})(?:st|nd|rd|th)?,?\s+)?)?"
+    r"(?P<year>20\d\d)\b")
+
+
+def _deadline(title: str) -> tuple[dt.date, str | None] | None:
+    """(last day the question can come true, soft-scope) or None.
+
+    soft-scope is "year"/"month" for 'in 2026' / 'in September 2026': those
+    usually name when an event is scheduled, not a cutoff, so they only
+    contradict a date outside that year or month."""
+    m = _DEADLINE_RE.search((title or "").lower())
+    if not m:
+        return None
+    kw, y = m["kw"], int(m["year"])
+    if m["mon"]:
+        mon = _MON_NUM[m["mon"]]
+        if m["day"]:
+            try:
+                d = dt.date(y, mon, int(m["day"]))
+            except ValueError:
+                return None
+            return (d - dt.timedelta(days=1) if kw == "before" else d), None
+        if kw == "before":
+            return dt.date(y, mon, 1) - dt.timedelta(days=1), None
+        end = dt.date(y, mon, calendar.monthrange(y, mon)[1])
+        return end, ("month" if kw == "in" else None)
+    if kw == "before":
+        return dt.date(y - 1, 12, 31), None
+    if kw in ("in", "end of", "by end of", "by the end of", "through", "until"):
+        return dt.date(y, 12, 31), ("year" if kw == "in" else None)
+    return None  # 'by 2027' could mean either side of New Year: not guessed
+
+
+def stated_deadline(title: str) -> dt.date | None:
+    """The last day a title's question can come true, when it says so
+    plainly: 'by March 31, 2027' -> 2027-03-31, 'before 2027' -> 2026-12-31,
+    'in 2026' -> 2026-12-31."""
+    d = _deadline(title)
+    return d[0] if d else None
+
+
+def deadline_conflict(poly_title: str, kalshi_title: str) -> str | None:
+    """A plain-English reason when the two titles state different deadlines.
+
+    Title similarity cannot see this: 'factored by March 31, 2027' and
+    'factored before 2027' score as near-identical, yet an event in Q1 2027
+    resolves them opposite ways. title_conflict() drops digits and words
+    like 'by'/'before', so this is the check that catches it."""
+    pa, pb = _deadline(poly_title), _deadline(kalshi_title)
+    if not pa or not pb:
+        return None
+    (a, sa), (b, sb) = pa, pb
+    if abs((a - b).days) <= 1:
+        return None
+    for (soft_d, scope), other in (((a, sa), b), ((b, sb), a)):
+        if scope == "year" and other.year == soft_d.year:
+            return None
+        if scope == "month" and (other.year, other.month) == (soft_d.year, soft_d.month):
+            return None
+    fmt = lambda d: f"{d:%b} {d.day}, {d.year}"  # noqa: E731
+    lo, hi = sorted((a, b))
+    return (f"The two questions name different deadlines: Polymarket's runs "
+            f"to {fmt(a)}, Kalshi's to {fmt(b)}. If it happens between "
+            f"{fmt(lo + dt.timedelta(days=1))} and {fmt(hi)}, they resolve "
+            f"opposite ways, and depending on the sides you hold, both legs "
+            f"can lose.")
 
 
 def find_candidates(poly_markets: list[dict], kalshi_markets: list[dict],

@@ -33,7 +33,7 @@ from flask import Flask, Response, jsonify, request
 
 from . import models as pmodels
 from .kalshi import KalshiData, taker_fee
-from .matcher import find_candidates, title_conflict
+from .matcher import deadline_conflict, find_candidates, title_conflict
 from .pages import DASHBOARD, HOME, MODELS
 from .polymarket import PolymarketData
 from .storage import Store
@@ -319,6 +319,9 @@ class Tracker:
             "pair": p["name"], "verified": p["verified"],
             "similarity": p["similarity"],
             "kalshi_title": p.get("kalshi_title"),
+            # Why the pair may not be one event, in words; None when the
+            # titles give no contradicting deadline. Similarity can't see it.
+            "mismatch": deadline_conflict(p["name"], p.get("kalshi_title") or ""),
             "poly_end": p.get("poly_end"),
             "kalshi_close": p.get("kalshi_close"),
             "poly_yes": round(py.price, 3) if py else None,
@@ -337,8 +340,10 @@ class Tracker:
         }
 
     def _discord_alert(self, r: dict) -> None:
-        """One ping per new opportunity episode. Set DISCORD_WEBHOOK_URL."""
-        if not DISCORD_WEBHOOK:
+        """One ping per new opportunity episode. Set DISCORD_WEBHOOK_URL.
+        Silent for pairs whose questions name different deadlines: a ping
+        is a claim the edge is real, and for those it isn't."""
+        if not DISCORD_WEBHOOK or r.get("mismatch"):
             return
         legs = "\n".join(
             f"**{i + 1}.** Buy **{l['side']}** on {l['platform']} @ "
