@@ -59,6 +59,26 @@ KALSHI_LIMIT = int(os.environ.get("ARB_KALSHI_LIMIT", 8000))
 HISTORY_MAX = int(os.environ.get("ARB_HISTORY_MAX", 300))
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK_URL", "")
 EPISODE_GAP = 300  # secs an edge may vanish before its episode is closed
+# An apparent arb is "suspect" (shown, flagged, never alarmed on) when its
+# edge is this large, or its pair has flashed this many times before.
+SUSPECT_EDGE = float(os.environ.get("ARB_SUSPECT_EDGE", 0.05))
+REPEAT_FLAG = int(os.environ.get("ARB_REPEAT_FLAG", 5))
+# ...or when an edge this big has sat unclaimed this long: real mispricings
+# are taken in seconds, so one that lingers is a mismatch or isn't worth it.
+LINGER_EDGE = 0.02
+LINGER_SECS = 30 * 60
+
+
+def _dur(secs: float) -> str:
+    m = int(secs // 60)
+    return f"{m // 60}h {m % 60}m" if m >= 60 else f"{m}m"
+
+
+def _iso_secs(ts: str | None) -> float | None:
+    try:
+        return dt.datetime.fromisoformat(str(ts)).timestamp()
+    except (TypeError, ValueError):
+        return None
 # History DB: free hosted Postgres via DATABASE_URL (durable on Render),
 # else a local SQLite file (durable on your own machine).
 DB_URL = os.environ.get("DATABASE_URL") or os.environ.get("ARB_DB", "arbbot.db")
@@ -343,7 +363,7 @@ class Tracker:
         """One ping per new opportunity episode. Set DISCORD_WEBHOOK_URL.
         Silent for pairs whose questions name different deadlines: a ping
         is a claim the edge is real, and for those it isn't."""
-        if not DISCORD_WEBHOOK or r.get("mismatch"):
+        if not DISCORD_WEBHOOK or self.suspicion(r, self._episode_counts()):
             return
         legs = "\n".join(
             f"**{i + 1}.** Buy **{l['side']}** on {l['platform']} @ "
@@ -476,7 +496,67 @@ class Tracker:
         threading.Thread(target=self.loop, daemon=True,
                          name="tracker-loop").start()
 
+    def _episode_counts(self) -> dict[str, tuple[int, bool]]:
+        counts: dict[str, tuple[int, bool]] = {}
+        for ep in list(self.history):
+            n, live = counts.get(ep["pair"], (0, False))
+            counts[ep["pair"]] = (n + 1, live or bool(ep.get("live")))
+        return counts
+
+    @staticmethod
+    def suspicion(r: dict, counts: dict) -> list[str] | None:
+        """Why an apparent arb is probably a mismatch, not money, in words.
+        The one classification every page, the nav pill, browser
+        notifications and Discord share; None means credible."""
+        why = []
+        if r.get("mismatch"):
+            why.append(r["mismatch"])
+        n, live = counts.get(r["pair"], (0, False))
+        prior = n - (1 if live else 0)
+        if prior >= REPEAT_FLAG:
+            why.append(f"This pair has flashed an edge {prior} times in the "
+                       "logged history. Repeat flickers are the signature of "
+                       "two markets that don't resolve identically.")
+        t0 = _iso_secs(r.get("since"))
+        if t0 and (r.get("edge") or 0) > LINGER_EDGE \
+                and time.time() - t0 > LINGER_SECS:
+            why.append(f"This edge has sat unclaimed for "
+                       f"{_dur(time.time() - t0)}. Real mispricings get taken "
+                       "in seconds; one that lingers usually means the markets "
+                       "don't resolve identically, or the return is too small "
+                       "for how long the money is tied up.")
+        if r.get("edge") is not None and r["edge"] >= SUSPECT_EDGE:
+            tail = (", which points the same way." if why else
+                    ". It almost always means the two markets don't resolve "
+                    "identically.")
+            why.append(f"An edge of +{r['edge'] * 100:.2f}% is far beyond "
+                       f"what real arbs reach after fees{tail}")
+        return why or None
+
+    def credible_series(self, days: int = 365, max_points: int = 1000) -> dict:
+        """Best edge per 10 minutes among pairs that look like real matches:
+        liquid, not a repeat flicker, no contradicting deadlines, under the
+        suspect-edge line. The raw best edge is mostly mismatch noise."""
+        counts = self._episode_counts()
+        excluded = {p for p, (n, _) in counts.items() if n >= REPEAT_FLAG}
+        for ep in list(self.history):   # edges that lingered: not credible
+            a, b = _iso_secs(ep.get("first")), _iso_secs(ep.get("last"))
+            if a and b and b - a > LINGER_SECS \
+                    and (ep.get("peak_edge") or 0) > LINGER_EDGE:
+                excluded.add(ep["pair"])
+        with self._lock:
+            excluded |= {r["pair"] for r in self.rows if r.get("mismatch")}
+        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)
+                 ).isoformat(timespec="seconds")
+        pts = (self.store.credible_series(since, SUSPECT_EDGE, sorted(excluded))
+               if self.store else [])
+        pts = pts[-max_points:]   # most recent running time, ~7 days at full uptime
+        return {"points": [{"t": b, "edge": e} for b, e in pts],
+                "excluded": len(excluded), "days": days, "bucket_min": 10,
+                "min_edge": MIN_EDGE, "suspect_edge": SUSPECT_EDGE}
+
     def state(self) -> dict:
+        counts = self._episode_counts()
         with self._lock:
             today = _now()[:10]
             history = [{k: v for k, v in ep.items() if not k.startswith("_")}
@@ -485,17 +565,19 @@ class Tracker:
                 "status": self.status, "last_scan": self.last_scan,
                 "scans": self.scans, "discovery_at": self.discovery_at,
                 "pairs_tracked": len(self.pairs), "rows": self.rows,
-                "opportunities": [r for r in self.rows
+                "opportunities": [dict(r, suspect=self.suspicion(r, counts))
+                                  for r in self.rows
                                   if r["edge"] is not None
                                   and r["edge"] >= MIN_EDGE],
                 "history": history,
                 "arbs_today": sum(1 for ep in history
                                   if (ep.get("first") or "").startswith(today)),
                 "samples": self.samples,
-                "edge_series": list(self.edge_series),
                 "config": {"poll_seconds": POLL_SECONDS, "top_n": TOP_N,
                            "similarity": SIMILARITY,
                            "min_edge_pct": MIN_EDGE * 100,
+                           "suspect_edge": SUSPECT_EDGE,
+                           "repeat_flag": REPEAT_FLAG,
                            "slippage": SLIPPAGE,
                            "ev_min": EV_MIN, "ev_min_prob": EV_MIN_PROB,
                            "discord": bool(DISCORD_WEBHOOK)},
@@ -528,18 +610,63 @@ def models_page():
     return MODELS
 
 
+_MODEL_SOURCES = {"soccer": ("ClubElo", pmodels.soccer_teams),
+                  "mlb": ("MLB StatsAPI", pmodels.mlb_teams),
+                  "nba": ("ESPN", pmodels.nba_teams)}
+_SEASON_GAMES = {"mlb": 162, "nba": 82}
+
+
+def _season_note(sport: str, teams: list[dict]) -> str | None:
+    """Say which season the records are from, from the records themselves,
+    instead of a hard-coded caveat that is wrong half the year."""
+    full = _SEASON_GAMES.get(sport)
+    if not full or not teams:
+        return None
+    played = 0
+    for t in teams:
+        try:
+            w, l = (int(x) for x in str(t.get("meta", "")).split("-")[:2])
+        except ValueError:
+            continue
+        played = max(played, w + l)
+    if played == 0:
+        return "season not started: no games played yet"
+    if played >= full:
+        return "off-season: last season's final records"
+    return f"current season, up to {played} games played"
+
+
 @app.route("/api/models")
 def models_api():
+    """?sport=soccer|mlb|nba fetches one source, so one slow source can't
+    hold the other cards hostage. No sport = all three (old behaviour)."""
+    want = request.args.get("sport")
+    keys = [want] if want in _MODEL_SOURCES else list(_MODEL_SOURCES)
     out = {}
-    for key, fn in (("soccer", pmodels.soccer_teams),
-                    ("mlb", pmodels.mlb_teams),
-                    ("nba", pmodels.nba_teams)):
+    for key in keys:
+        name, fn = _MODEL_SOURCES[key]
         try:
-            out[key] = {"teams": fn(), "error": None}
+            teams = fn()
+            out[key] = {"teams": teams, "error": None,
+                        "season": _season_note(key, teams)}
         except Exception as e:
             log.warning("model source %s failed: %s", key, e)
-            out[key] = {"teams": [], "error": str(e)[:120]}
+            # Visitors get the source's name, never a stack trace.
+            out[key] = {"teams": [], "error": f"{name} didn't respond.",
+                        "season": None}
     return jsonify(out)
+
+
+_series_cache: dict = {"at": 0.0, "data": None}
+
+
+@app.route("/api/series")
+def series_api():
+    """Chart feed, recomputed at most once a minute (samples land per minute)."""
+    now = time.time()
+    if _series_cache["data"] is None or now - _series_cache["at"] > 60:
+        _series_cache.update(at=now, data=TRACKER.credible_series())
+    return jsonify(_series_cache["data"])
 
 
 @app.route("/api/predict")
@@ -553,9 +680,11 @@ def predict_api():
         if sport in ("mlb", "nba"):
             return jsonify(pmodels.predict_log5(sport, home, away))
     except KeyError as e:
-        return jsonify({"error": f"unknown team {e}"}), 400
+        return jsonify({"error": f"Unknown team: {e}."}), 400
     except Exception as e:
-        return jsonify({"error": str(e)[:120]}), 502
+        log.warning("prediction %s failed: %s", sport, e)
+        return jsonify({"error": "The ratings source didn't respond. "
+                                 "Try again in a minute."}), 502
     return jsonify({"error": "unknown sport"}), 400
 
 

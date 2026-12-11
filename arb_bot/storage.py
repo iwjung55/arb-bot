@@ -137,5 +137,18 @@ class Store:
             "SELECT ts,pair,poly_yes,poly_no,kalshi_yes,kalshi_no,cost,edge "
             "FROM samples WHERE ts >= ? ORDER BY ts", (since_ts,)).fetchall()
 
+    def credible_series(self, since_ts: str, max_edge: float,
+                        exclude: list[str]) -> list[tuple]:
+        """Best edge per 10-minute bucket ('YYYY-MM-DDTHH:M') among liquid
+        samples under max_edge, skipping the excluded pairs."""
+        ph = ",".join("?" * len(exclude))
+        sql = ("SELECT substr(ts,1,15) AS b, MAX(edge) FROM samples "
+               "WHERE ts >= ? AND edge IS NOT NULL AND edge < ? "
+               "AND poly_yes >= 0.02 AND poly_no >= 0.02 "
+               "AND kalshi_yes >= 0.02 AND kalshi_no >= 0.02"
+               + (f" AND pair NOT IN ({ph})" if exclude else "")
+               + " GROUP BY substr(ts,1,15) ORDER BY b")
+        return self._exec(sql, (since_ts, max_edge, *exclude)).fetchall()
+
     def sample_count(self) -> int:
         return self._exec("SELECT COUNT(*) FROM samples").fetchone()[0]

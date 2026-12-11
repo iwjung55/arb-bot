@@ -94,17 +94,17 @@ STYLE = """<style>
  }
  /* Compact the mobile nav: it was eating a fifth of the first screen. */
  @media (max-width:700px){
-  nav{padding:10px 14px;gap:6px 14px;margin:14px 0 18px}
+  nav{padding:10px 14px;gap:6px 10px;margin:14px 0 18px}
   nav .links{gap:6px;font-size:13.5px}
-  .updated{margin-left:0;font-size:11.5px;padding:5px 11px}
-  nav button.ghost{padding:8px 14px;font-size:11.5px;min-height:40px}
+  .updated{margin-left:0;font-size:11px;padding:5px 10px;gap:6px}
+  nav button.ghost{padding:8px 10px;font-size:11px;min-height:40px}
  }
- a.cta{display:inline-block;background:linear-gradient(180deg,#5aa2f7,#2f6fd4);color:#fff;
+ a.cta{display:inline-block;background:linear-gradient(180deg,#3570d4,#2a5bbb);color:#fff;
   font-weight:650;padding:12px 26px;border-radius:14px;text-decoration:none;font-size:15px;
-  box-shadow:0 12px 32px rgba(63,130,230,.4), inset 0 1px 0 rgba(255,255,255,.25);
-  transition:all .18s ease}
+  box-shadow:0 10px 26px rgba(2,6,16,.5), inset 0 1px 0 rgba(255,255,255,.22);
+  transition:transform .18s ease,box-shadow .18s ease}
  a.cta:hover{transform:translateY(-1px);
-  box-shadow:0 16px 40px rgba(63,130,230,.5), inset 0 1px 0 rgba(255,255,255,.25)}
+  box-shadow:0 14px 32px rgba(2,6,16,.55), inset 0 1px 0 rgba(255,255,255,.22)}
  a.cta.sub{background:var(--glass-2);color:var(--accent);border:1px solid var(--brd);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
  .caution{font-size:12.5px;color:var(--warn);border:1px solid rgba(230,180,92,.28);
@@ -112,131 +112,15 @@ STYLE = """<style>
   background:rgba(230,180,92,.07);backdrop-filter:blur(12px)}
  footer{color:var(--ink3);font-size:12.5px;line-height:1.7;margin-top:56px;
   border-top:1px solid var(--brd-soft);padding-top:18px}
-</style>"""
-
-HOME = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ArbBot — Polymarket ⇄ Kalshi Arbitrage Tracker</title>
-""" + STYLE + """<style>
- .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:28px;align-items:center;margin-top:44px}
- .hero h1{font-size:clamp(30px,4.6vw,50px);line-height:1.08;letter-spacing:-.025em;margin:0 0 18px}
- .hero h1 em{font-style:normal;color:var(--accent)}
- .hero p{font-size:16.5px;color:var(--ink2);line-height:1.65;margin:0 0 26px;max-width:480px}
- .heroCard{padding:30px;text-align:center}
- .heroCard .lbl{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
- .heroCard .big{font-size:56px;font-weight:750;letter-spacing:-.03em;margin:8px 0 2px}
- .heroCard .big.pos{text-shadow:0 0 36px rgba(61,220,151,.4)}
- .heroCard .big.neg{text-shadow:0 0 36px rgba(255,138,147,.35)}
- .heroCard .mkt{font-size:13.5px;color:var(--ink2);line-height:1.5;min-height:40px}
- .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
- .step{padding:24px}
- .step .n{width:30px;height:30px;border-radius:10px;background:var(--accent-soft);color:var(--accent);
-  display:flex;align-items:center;justify-content:center;font-weight:750;margin-bottom:12px}
- .step b{display:block;font-size:15px;margin-bottom:6px}
- .step p{font-size:13.5px;color:var(--ink2);line-height:1.6;margin:0}
- .stats{display:flex;gap:0;flex-wrap:wrap;margin-top:36px;padding:8px 0}
- .stat{flex:1;min-width:130px;text-align:center;padding:16px 8px}
- .stat .v{font-size:26px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
- .stat .l{font-size:10.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.12em;margin-top:3px}
- @media(max-width:860px){.hero{grid-template-columns:1fr}}
-</style></head><body>
-<div class="blob b1"></div><div class="blob b2"></div>
-<div class="wrap">
-<nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
- <div class="links"><a href="/" class="on" aria-current="page">Home</a><a href="/dashboard">Dashboard</a><a href="/models">Models</a></div>
- <div class="updated" id="updated" role="status" aria-live="polite">
-  <span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
-</nav>
-<main>
-<div class="hero">
- <div>
-  <h1>The same bet.<br><em>Two different prices.</em></h1>
-  <p>Polymarket and Kalshi often price identical events differently. ArbBot watches
-   both order books in real time — politics, sports, crypto, weather, everything —
-   nets out fees, and surfaces the moments the math says you can buy both sides
-   for less than the guaranteed payout.</p>
-  <a class="cta" href="/dashboard">Open the live dashboard</a>
-  &nbsp; <a class="cta sub" href="#how">How it works</a>
- </div>
- <div class="panel heroCard">
-  <div class="lbl">Best edge right now</div>
-  <div class="big" id="best">–</div>
-  <div class="mkt" id="best-mkt">warming up…</div>
-  <a class="cta" style="margin-top:12px;font-size:13.5px;padding:10px 20px" href="/dashboard">View top 3 →</a>
- </div>
-</div>
-
-<h2 id="how">How it works</h2>
-<div class="steps">
- <div class="panel step"><div class="n">1</div><b>Discover</b>
-  <p>Every 30 minutes ArbBot fuzzy-matches thousands of active markets across both
-   platforms — all categories — and tracks the strongest matches, plus any pairs
-   you verify by hand.</p></div>
- <div class="panel step"><div class="n">2</div><b>Compare</b>
-  <p>Every 5 seconds it pulls both order books, adds Kalshi's taker fee and a
-   slippage buffer, and computes the true cost of buying YES on one side and NO
-   on the other.</p></div>
- <div class="panel step"><div class="n">3</div><b>Act</b>
-  <p>When both sides cost less than $1.00, that's an arbitrage edge. The dashboard
-   shows the exact two-leg playbook with direct links and payouts for your stake —
-   and can ping your Discord the moment one appears.</p></div>
-</div>
-
-<div class="panel stats" id="stats"></div>
-</main>
-
-<footer><b>Not verified, not advice.</b> Auto-matched pairs can have different
-resolution rules on each platform — a “similar title” is not the same contract.
-Real post-fee edges are rare, small, and disappear in seconds. ArbBot reads
-public prices only; it never places orders.</footer>
-</div>
-<script>
-let lastScanMs=null;
-function tick(){
- if(lastScanMs===null)return;
- const s=Math.max(0,Math.round((Date.now()-lastScanMs)/1000));
- const box=document.getElementById('updated');
- box.classList.toggle('stale',s>30);
- document.getElementById('upd-text').innerHTML=s>30
-  ?`stale — last update <b>${s}s ago</b>`:`live · updated <b>${s<2?'just now':s+'s ago'}</b>`;
-}
-setInterval(tick,1000);
-async function refresh(){
- let d; try{d=await(await fetch('/api/state')).json()}catch(e){
-  document.getElementById('upd-text').textContent='connection lost';
-  document.getElementById('dot').className='dot err';return}
- if(d.last_scan)lastScanMs=Date.parse(d.last_scan); tick();
- const priced=d.rows.filter(r=>r.edge!==null);
- const best=priced.length?priced[0]:null;
- const el=document.getElementById('best');
- if(best){el.textContent=(best.edge>=0?'+':'')+(best.edge*100).toFixed(2)+'%';
-  el.className='big '+(best.edge>=0?'pos':'neg');
-  document.getElementById('best-mkt').textContent=best.pair;}
- document.getElementById('stats').innerHTML=[
-  ['markets tracked',d.pairs_tracked],['live arbs now',d.opportunities.length],
-  ['arbs found today',d.arbs_today],
-  ['data points logged',(d.samples||0).toLocaleString()],
-  ['scan interval',d.config.poll_seconds+'s']
- ].map(([l,v])=>`<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
-}
-refresh();setInterval(refresh,10000);
-</script></body></html>"""
-
-DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard — ArbBot</title>
-<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-""" + STYLE + """<style>
+ /* Nav status pill: the same glance answer on every page. */
  .w{color:var(--warn)}
  .updated b.pos{color:var(--pos)} .updated b.w{color:var(--warn)}
  body[data-state=arb] .updated{border-color:rgba(61,220,151,.42)}
  body[data-state=suspect] .updated{border-color:rgba(230,180,92,.38)}
 
- /* ── One row idiom ─────────────────────────────────────────────────────
-    Every list on this page shares one anatomy:
-        [figure]   [market name + one meta line]   [actions]
-    A live arb is the same anatomy at ticket size, with its two legs below.
-    One structure at two densities: read one row and you can read them all. */
+ /* ── One row idiom, shared by every page ─────────────────────────────
+        [figure]   [name + one meta line]   [actions]
+    Read one row and you can read them all. */
  .rows{padding:2px 22px}
  .rows.flush{padding:0}
  .mrow{display:grid;grid-template-columns:6.25rem minmax(0,1fr) auto;gap:3px 18px;
@@ -246,6 +130,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   font-variant-numeric:tabular-nums;white-space:nowrap}
  .fig small{display:block;font-size:11px;font-weight:600;color:var(--ink3);
   letter-spacing:0;margin-top:4px;white-space:normal;line-height:1.3}
+ .fig .nz{color:var(--ink2)}
  .nm{font-size:13.5px;font-weight:550;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
  .meta{font-size:12px;color:var(--ink3);line-height:1.55;margin-top:3px}
  .meta b{color:var(--ink2);font-weight:650}
@@ -254,12 +139,199 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .act a{font-weight:650;text-decoration:none}
  .act a:hover{text-decoration:underline}
  .none{margin:0;padding:16px 0;font-size:13px;color:var(--ink2)}
- .cap{margin:12px 0 2px;font-size:12px;color:var(--ink3)}
+ @media(max-width:700px){
+  .rows{padding:2px 16px}
+  .mrow{grid-template-columns:4.75rem minmax(0,1fr);gap:2px 14px}
+  .mrow>.act{grid-column:2;justify-content:flex-start;margin-top:6px}
+  .mrow>.act:empty{display:none}
+  .brand small{display:none}
+  .updated .clk,.updated .uw{display:none}
+ }
+</style>"""
+
+# Shared by Home and Models (the Dashboard keeps its richer version):
+# formatting helpers and the nav pill, driven by the server's one verdict.
+COMMON_JS = """
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pctS=e=>(e>=0?'+':'')+(e*100).toFixed(2)+'%';
+function durTxt(ms){const s=Math.max(0,Math.round(ms/1000));
+ if(s<60)return s+'s';const m=Math.floor(s/60);
+ if(m<60)return m+'m '+(s%60)+'s';
+ const h=Math.floor(m/60);if(h<48)return h+'h '+(m%60)+'m';
+ return Math.floor(h/24)+'d '+(h%24)+'h';}
+const lasts=ms=>ms<5e3?'a single scan':durTxt(ms);
+/* An edge as a yearly return on the money tied up until settlement. */
+function perYear(r){if(!r.closes||!r.cost)return '';
+ const ms=Date.parse(r.closes)-Date.now();if(!(ms>864e5))return '';
+ return '≈ '+(r.edge/r.cost*365*864e5/ms*100).toFixed(1)+'% a year';}
+function startPill(every,onData){
+ const box=document.getElementById('updated'),txt=document.getElementById('upd-text'),
+  dot=document.getElementById('dot'),base=document.title;
+ let last=null,clock='',lost=false;const S={st:'warming',n:0};
+ function tick(){
+  if(last===null){txt.textContent=lost?'connection lost, retrying…':'connecting…';return}
+  const s=Math.max(0,Math.round((Date.now()-last)/1000)),stale=lost||s>Math.max(30,every/333);
+  box.classList.toggle('stale',stale);
+  const lead=S.st==='arb'?`<b class="pos">${S.n} arb${S.n>1?'s':''} live</b> · `
+   :S.st==='suspect'?`<b class="w">${S.n} likely mismatch${S.n>1?'es':''}</b> · `:'scanning · ';
+  txt.innerHTML=lost?`connection lost, retrying · last update <b>${s}s ago</b>`
+   :stale?`stale · last update <b>${s}s ago</b>`
+   :`${lead}<span class="uw">updated </span><b>${s<2?'just now':s+'s ago'}</b><span class="clk"> · ${clock} UTC</span>`;}
+ async function refresh(){
+  let d;
+  try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw 0;d=await r.json()}
+  catch(e){lost=true;dot.className='dot err';tick();if(onData)onData(null,S);return}
+  lost=false;dot.className=d.status==='ok'?'dot':'dot err';
+  if(d.last_scan){last=Date.parse(d.last_scan);clock=d.last_scan.slice(11,19)}
+  const opps=d.opportunities||[],cred=opps.filter(o=>!(o.suspect&&o.suspect.length)),
+   sus=opps.filter(o=>o.suspect&&o.suspect.length);
+  S.st=cred.length?'arb':sus.length?'suspect':'quiet';S.n=cred.length||sus.length;
+  document.body.dataset.state=S.st;
+  /* No percentage in the title: it is the one place no caveat fits. */
+  document.title=S.st==='arb'?`● ${S.n>1?S.n+' arbs':'Arb'} live — ArbBot`:base;
+  tick();if(onData)onData(d,S,cred,sus);}
+ refresh();setInterval(refresh,every);setInterval(tick,1000);}
+"""
+
+HOME = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArbBot — Polymarket ⇄ Kalshi Arbitrage Tracker</title>
+<meta name="description" content="Live, post-fee price gaps between Polymarket and Kalshi, with the reasons an apparent arbitrage is usually not real.">
+""" + STYLE + """<style>
+ .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:32px;align-items:center;margin-top:40px}
+ .hero h1{font-size:clamp(32px,4.6vw,52px);line-height:1.06;letter-spacing:-.03em;margin:0 0 18px;
+  text-wrap:balance}
+ .hero h1 em{font-style:normal;color:var(--accent)}
+ .lede{font-size:16.5px;color:var(--ink2);line-height:1.65;margin:0 0 24px;max-width:34em}
+ .ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+ /* The glance answer: the same verdict the dashboard and every nav pill give. */
+ .now{padding:26px 28px;display:flex;flex-direction:column;gap:12px;min-height:248px}
+ .now .k{font-size:12.5px;font-weight:650;color:var(--ink3)}
+ .now .v{font-size:30px;font-weight:720;letter-spacing:-.025em;line-height:1.12;margin:0;
+  text-wrap:balance}
+ .now .v.pos{color:var(--pos)} .now .v.w{color:var(--warn)}
+ .now p{margin:0;font-size:14px;line-height:1.6;color:var(--ink2)}
+ .now p b{color:var(--ink);font-weight:650}
+ .now .near{font-size:13px;color:var(--ink3);border-top:1px solid var(--brd-soft);padding-top:12px}
+ .now .go{font-weight:650;text-decoration:none;align-self:flex-start;font-size:14px}
+ .now .go:hover{text-decoration:underline}
+ body[data-state=arb] .now{border-color:rgba(61,220,151,.42)}
+ body[data-state=suspect] .now{border-color:rgba(230,180,92,.34)}
+ .how .fig{color:var(--accent)}
+ .book{padding:20px 24px}
+ .book p{margin:0;font-size:14.5px;line-height:1.7;color:var(--ink2);max-width:70ch}
+ .book p b{color:var(--ink);font-weight:650}
+ @media(max-width:860px){.hero{grid-template-columns:1fr;gap:24px}.now{min-height:0}}
+ @media(max-width:700px){.hero{margin-top:22px}.now{padding:20px 18px}.now .v{font-size:26px}}
+</style></head><body data-state="warming">
+<a class="skip" href="#main">Skip to content</a>
+<div class="blob b1"></div><div class="blob b2"></div>
+<div class="wrap">
+<nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
+ <div class="links"><a href="/" class="on" aria-current="page">Home</a><a href="/dashboard">Dashboard</a><a href="/models">Models</a></div>
+ <div class="updated" id="updated"><span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
+</nav>
+<p id="sr" class="vh" role="status" aria-live="polite"></p>
+<main id="main">
+<div class="hero">
+ <div>
+  <h1>Similar questions.<br><em>Different prices.</em></h1>
+  <p class="lede">Polymarket and Kalshi often list near-identical questions at different
+   prices. ArbBot reads both order books every few seconds, adds Kalshi's fee and a
+   slippage buffer, and shows when buying YES on one and NO on the other costs less
+   than the $1 the pair pays out. It says just as plainly when two questions
+   probably aren't the same event.</p>
+  <div class="ctas"><a class="cta" href="/dashboard">Open the live dashboard</a>
+   <a class="cta sub" href="#how">How it works</a></div>
+ </div>
+ <section class="panel now" aria-labelledby="now-k">
+  <div class="k" id="now-k">Right now</div>
+  <p class="v" id="now-v">Connecting…</p>
+  <p id="now-p">Reading both order books.</p>
+  <p class="near" id="now-near" hidden></p>
+  <a class="go" id="now-go" href="/dashboard" hidden>Open the dashboard →</a>
+ </section>
+</div>
+<div class="caution" style="margin-top:28px">Pairs are matched by title similarity and
+ <b>not verified</b>. A similar title is not the same contract: two markets can resolve
+ on different rules, sources or dates. Check both rulebooks before trading. Not
+ financial advice.</div>
+
+<h2 id="how">How it works</h2>
+<div class="panel how"><div class="rows">
+ <div class="mrow"><div class="fig">1<small>match</small></div><div>
+  <div class="nm">Find questions that look the same</div>
+  <div class="meta">Every 30 minutes ArbBot compares thousands of open markets on both
+   venues, in every category, and keeps the closest title matches. It drops pairs whose
+   names contradict each other, and flags pairs whose stated deadlines differ.</div></div><div class="act"></div></div>
+ <div class="mrow"><div class="fig">2<small>price</small></div><div>
+  <div class="nm">Price both sides after fees</div>
+  <div class="meta">Every 5 seconds it reads both order books, adds Kalshi's taker fee and
+   a slippage buffer, and works out what YES on one venue plus NO on the other really
+   costs.</div></div><div class="act"></div></div>
+ <div class="mrow"><div class="fig">3<small>judge</small></div><div>
+  <div class="nm">Say whether it's real</div>
+  <div class="meta">Under $1.00 is an edge. A credible one becomes a ticket sized to your
+   stake, with links to both venues. One that looks like a mismatch is shown with the
+   reasons, and never sounds the alarm.</div></div><div class="act"></div></div>
+</div></div>
+
+<h2>The data book</h2>
+<div class="panel book"><p id="book">Loading the record…</p></div>
+</main>
+<footer>ArbBot reads public prices only. It never places orders, holds no keys, and has
+no record of trades or profits. Not financial advice.</footer>
+</div>
+<script>""" + COMMON_JS + """
+let prevSt=null;
+const $=id=>document.getElementById(id);
+function show(id,html){const el=$(id);el.hidden=!html;if(html)el.innerHTML=html;}
+function context(d){
+ const hist=d.history||[],day=Date.now()-864e5,recent=hist.filter(h=>Date.parse(h.first)>day);
+ if(!recent.length)return '';
+ const mk=new Set(recent.map(h=>h.pair)).size;
+ const durs=hist.filter(h=>!h.live&&h.last).map(h=>Date.parse(h.last)-Date.parse(h.first))
+  .filter(x=>x>=0).sort((a,b)=>a-b),med=durs.length?durs[durs.length>>1]:null;
+ return ` In the last 24 hours the scanner logged ${recent.length} brief edge${recent.length>1?'s':''} across ${mk} market${mk>1?'s':''}${med!=null?`, typically gone within ${lasts(med)}`:''}.`;}
+function render(d,S,cred,sus){
+ if(!d){$('now-v').textContent='Connection lost';$('now-v').className='v';
+  $('now-p').textContent='Retrying every 5 seconds.';show('now-near','');show('now-go','');return}
+ const v=$('now-v');
+ if(S.st==='arb'){const r=cred[0],y=perYear(r);
+  v.textContent=S.n>1?S.n+' arbs live':'1 arb live';v.className='v pos';
+  $('now-p').innerHTML=`<b>${esc(r.pair)}</b><br>${pctS(r.edge)} after fees${y?' · '+y:''}. Unverified match: the dashboard shows both venues' exact wording.`;
+  show('now-near','');show('now-go','Open the ticket →');$('now-go').href='/dashboard#opps-h';}
+ else if(S.st==='suspect'){const why=sus[0].suspect[0];
+  v.textContent='Nothing credible right now';v.className='v w';
+  $('now-p').innerHTML=`${S.n} edge${S.n>1?'s are':' is'} showing, but ${S.n>1?'they look':'it looks'} like a mismatch, not money. ${esc(why.split('. ')[0])}.`;
+  show('now-near','');show('now-go','See the reasons on the dashboard →');$('now-go').href='/dashboard#opps-h';}
+ else{const me=(d.config.min_edge_pct||0.5)/100,
+   close=(d.rows||[]).filter(r=>r.edge!=null&&r.edge<me).sort((a,b)=>b.edge-a.edge)[0];
+  v.textContent='No arbitrage right now';v.className='v';
+  $('now-p').innerHTML=`That's the normal state.${context(d)}`;
+  show('now-near',close?`Closest to the ${(me*100).toFixed(1)}% bar: <b>${pctS(close.edge)}</b> on ${esc(close.pair)}`:'');
+  show('now-go','Open the dashboard →');$('now-go').href='/dashboard';}
+ if(prevSt&&prevSt!==S.st)$('sr').textContent=v.textContent;
+ prevSt=S.st;
+ const eps=(d.history||[]).length,mk=new Set((d.history||[]).map(h=>h.pair)).size;
+ $('book').innerHTML=`ArbBot has logged <b>${(d.samples||0).toLocaleString()}</b> price samples, one per tracked pair per minute, and <b>${eps}</b> edge episode${eps===1?'':'s'} across <b>${mk}</b> market${mk===1?'':'s'}. The record survives restarts and is <a href="/export.csv">downloadable as a CSV</a>, so what this strategy actually does can be checked against what happened, not asserted.`;}
+startPill(5000,render);
+</script></body></html>"""
+
+DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard — ArbBot</title>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+""" + STYLE + """<style>
+ /* The one row idiom (.rows/.mrow/.fig/.nm/.meta/.act) lives in the shared
+    STYLE. A live arb is the same anatomy at ticket size, legs below. */
+ .cap{margin:12px 0 2px;font-size:12px;color:var(--ink3);max-width:75ch;line-height:1.55}
  .mrow .pbar{position:relative;height:8px;border-radius:99px;margin-top:9px;max-width:440px;
   background:rgba(255,255,255,.06);border:1px solid var(--brd-soft)}
  .pbar .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#2f6fd4,#79b8ff)}
  .pbar .tick{position:absolute;top:-4px;width:2.5px;height:14px;border-radius:2px}
- .tick.tp{background:#c48af7} .tick.tk{background:#3ddc97}
+ /* Venue marks are not money colours: green means profit on this page. */
+ .tick.tp{background:#c48af7} .tick.tk{background:#eef3fb}
  .fcLegend{font-size:11.5px;color:var(--ink3);display:flex;gap:16px;align-items:center;
   padding:14px 22px 2px}
  .fcLegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
@@ -269,9 +341,8 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
     the rest of the page out from under a reader's cursor. */
  .tickets{display:flex;flex-direction:column;gap:14px;min-height:252px}
  .ticket{padding:22px 24px 18px;display:flex;flex-direction:column;gap:14px;
-  border-color:rgba(61,220,151,.34);
-  box-shadow:0 28px 70px rgba(2,6,16,.55),0 14px 40px rgba(24,140,96,.14),
-   inset 0 1px 0 rgba(255,255,255,.12)}
+  border-color:rgba(61,220,151,.42);
+  box-shadow:0 18px 40px rgba(2,6,16,.5),inset 0 1px 0 rgba(255,255,255,.12)}
  .ticket.sus{border-color:rgba(230,180,92,.34);
   box-shadow:0 24px 60px rgba(2,6,16,.5),inset 0 1px 0 rgba(255,255,255,.10)}
  .ticket.ended{border-color:var(--brd);
@@ -311,7 +382,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .foot{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center;font-size:12px;
   color:var(--ink3);border-top:1px solid var(--brd-soft);padding-top:12px}
  .foot b{color:var(--ink2)}
- .badge{font-size:10.5px;color:var(--ink2);border:1px solid var(--brd-soft);cursor:pointer;
+ .badge{font-size:11.5px;color:var(--ink2);border:1px solid var(--brd-soft);cursor:pointer;
   border-radius:99px;padding:3px 9px;background:var(--glass-2);white-space:nowrap;
   font-weight:600;font-family:inherit;line-height:1.4}
  .badge.ver{color:var(--pos);border-color:rgba(61,220,151,.3);cursor:default}
@@ -341,18 +412,22 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  .seg{display:flex;border:1px solid var(--brd-soft);border-radius:99px;overflow:hidden;background:var(--glass-2)}
  .seg button{background:none;border:none;padding:7px 14px;font-size:12.5px;font-weight:650;
   color:var(--ink2);cursor:pointer;font-family:inherit}
- .seg button.on{background:linear-gradient(180deg,#5aa2f7,#2f6fd4);color:#fff}
+ .seg button.on{background:linear-gradient(180deg,#3570d4,#2a5bbb);color:#fff}
  .stakeIn{width:104px;background:var(--glass-2);border:1px solid var(--brd-soft);border-radius:99px;
   padding:7px 12px;font-size:12.5px;font-family:inherit;color:var(--ink);outline:none}
  .stakeIn:focus{border-color:var(--accent)}
  .lblc{font-size:12px;color:var(--ink3);font-weight:600}
  /* table: the one place many numbers need comparing side by side */
- .tablebox{overflow-x:auto;padding:6px 18px 12px}
+ .tablebox{overflow-x:auto;padding:6px 18px 12px;scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.2) transparent}
  table{width:100%;border-collapse:collapse;font-size:13px}
- th{font-size:10.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.1em;
+ th{font-size:11px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.1em;
   text-align:left;padding:12px 12px 9px 0;border-bottom:1px solid var(--brd);white-space:nowrap}
- th[data-k]{cursor:pointer;user-select:none}
- th[data-k]:hover,th[data-k]:focus-visible{color:var(--accent)}
+ /* Sort controls are real buttons inside real column headers. */
+ .sortb{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;
+  letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+ .sortb:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+ th[data-k]:hover,th[data-k]:focus-within{color:var(--accent)}
  th.sorted::after{content:' ▾';color:var(--accent)}
  th.sorted.asc::after{content:' ▴'}
  td{padding:9px 12px 9px 0;border-bottom:1px solid var(--brd-soft);white-space:nowrap;
@@ -363,15 +438,21 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
  tr.detail td{white-space:normal;font-size:12.5px;line-height:1.65;background:rgba(255,255,255,.03);
   padding:10px 12px}
  tr.detail b{color:var(--ink)}
- .chartbox{height:210px;padding:18px}
+ .chartbox{height:230px;padding:18px}
  details{font-size:13.5px;color:var(--ink2);line-height:1.65;margin:14px 0 0}
+ /* +EV: a different kind of bet, folded away so it can't outbid the hedge. */
+ details.sect{margin:0}
+ details.sect>summary{list-style:none;cursor:pointer;color:inherit;font-weight:inherit}
+ details.sect>summary::-webkit-details-marker{display:none}
+ details.sect>summary h2::before{content:'▸ ';color:var(--accent)}
+ details.sect[open]>summary h2::before{content:'▾ '}
+ details.sect>summary:hover h2{color:var(--ink)}
  details summary{cursor:pointer;font-weight:600;color:var(--accent)}
  details .panel{padding:14px 18px;margin-top:8px}
  @media(max-width:700px){
-  .rows{padding:2px 16px}
-  .mrow{grid-template-columns:4.75rem minmax(0,1fr);gap:2px 14px}
-  .mrow>.act{grid-column:2;justify-content:flex-start;margin-top:6px}
-  .mrow>.act:empty{display:none}
+  /* fire drill on a phone: the ticket, not the page intro, gets the first screen */
+  body[data-state=arb] main>h1,body[data-state=arb] main>.sub,
+  body[data-state=arb] main>details.howto{display:none}
   .fcLegend{padding:12px 16px 2px}
   .tickets{min-height:0}
   .ticket{padding:18px 16px 16px}
@@ -389,7 +470,7 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
   tr{display:grid;grid-template-columns:1fr 1fr;gap:3px 18px;padding:13px 2px;
      border-bottom:1px solid var(--brd)}
   td{display:flex;justify-content:space-between;border:none;padding:2px 0;white-space:normal}
-  td::before{content:attr(data-l);font-size:10px;font-weight:700;color:var(--ink3);
+  td::before{content:attr(data-l);font-size:11px;font-weight:700;color:var(--ink3);
    text-transform:uppercase;letter-spacing:.09em;padding-top:3px}
   td.q{grid-column:1/-1;display:block;font-size:14.5px;order:1;line-height:1.4}
   td.q::before{display:none}
@@ -417,10 +498,10 @@ DASHBOARD = """<!doctype html><html><head><meta charset="utf-8">
 <main>
 <h1>Live arbitrage between Polymarket and Kalshi</h1>
 <p class="sub">Both order books, priced after fees, refreshed every few seconds.</p>
-<div class="caution">Pairs are auto-matched by title similarity and <b>not verified</b>:
-click a match badge to compare exactly what each platform is asking. Verify both
-rulebooks before trading. Not financial advice.</div>
-<details><summary>How to read this dashboard</summary>
+<div class="caution">Pairs are auto-matched by title similarity and <b>not verified</b>.
+Every ticket shows both platforms' exact questions; in the list, a match badge opens
+them. Verify both rulebooks before trading. Not financial advice.</div>
+<details class="howto"><summary>How to read this dashboard</summary>
  <div class="panel">Buying YES on one platform and NO on the other pays exactly $1
  at resolution, <i>if both markets resolve identically</i>. “Cost/$1” is the all-in
  price of both legs including Kalshi's taker fee and a slippage buffer; anything
@@ -432,7 +513,9 @@ rulebooks before trading. Not financial advice.</div>
  already placed one leg you can still reach the other venue. A pair that keeps
  flashing an edge, or an edge far bigger than a few percent, is almost always two
  markets that don't resolve identically, and the ticket says so instead of
- sounding the alarm.</div>
+ sounding the alarm. The “a year” figure spreads the edge over the money tied up
+ until settlement: a small edge on a market that settles months away can earn less
+ than cash.</div>
 </details>
 
 <h2 class="lead" id="opps-h" tabindex="-1" style="margin-bottom:8px">Money on the table right now</h2>
@@ -447,70 +530,72 @@ rulebooks before trading. Not financial advice.</div>
 <section class="tickets" id="arb" aria-labelledby="opps-h">
  <div class="panel quiet"><p class="say">Connecting to the scanner…</p></div></section>
 
-<h2>Forecasts <small>— market-implied probability, both venues blended · when the
+<h2 id="forecasts-h">Forecasts <small>— market-implied probability, both venues blended · when the
  venues disagree, the pair may not be the same event</small></h2>
 <div class="panel">
  <div class="fcLegend" aria-hidden="true"><span><i style="background:#c48af7"></i>Polymarket</span>
-  <span><i style="background:#3ddc97"></i>Kalshi</span>
+  <span><i style="background:#eef3fb"></i>Kalshi</span>
   <span>bar = blended consensus</span></div>
  <div class="rows" id="fc"><p class="none">warming up…</p></div>
 </div>
 
-<h2>+EV value bets <small>— one venue priced below the other's implied fair value ·
- directional, NOT risk-free · “fair” assumes the pair is the same event</small></h2>
-<div class="panel"><div class="rows" id="ev"><p class="none">warming up…</p></div></div>
+<details class="sect" id="evbox"><summary><h2>Directional bets <span id="ev-n"></span>
+ <small>— one venue priced below the other's implied fair value · these are not hedged
+ and can lose the whole stake · “fair” assumes the pair is the same event</small></h2></summary>
+<div class="panel"><div class="rows" id="ev"><p class="none">warming up…</p></div></div></details>
 
-<div class="controls">
+<h2>The list <small>— every tracked pair · sort by a column header · rows hold still
+ while your pointer is over them</small></h2>
+<div class="controls" style="margin:0 0 12px">
  <input type="search" id="q" placeholder="search markets…" aria-label="Search markets">
  <label class="chk"><input type="checkbox" id="dust" checked>
   hide illiquid pairs (any side under 2¢)</label>
  <span class="muted" style="font-size:12px;margin-left:auto" id="count"></span>
  <a class="ghost" href="/export.csv">⤓ export data (CSV)</a>
 </div>
-
-<h2>The list <small>— every tracked pair · click a column to sort · rows hold still
- while your pointer is over them</small></h2>
 <div class="panel tablebox"><table id="watch">
  <caption class="vh">Every tracked market pair with both venues' prices and the
-  post-fee edge. Market, Match, Cost and Edge columns are sortable.</caption>
+  post-fee edge. The Market, Match, Cost/$1 and Edge headers are buttons that sort.</caption>
  <thead><tr>
- <th scope="col" data-k="pair" tabindex="0" role="button" title="Polymarket question">Market</th>
- <th scope="col" data-k="similarity" tabindex="0" role="button" title="Title similarity score; 'verified' = hand-confirmed">Match</th>
+ <th scope="col" data-k="pair"><button type="button" class="sortb" title="Polymarket question">Market</button></th>
+ <th scope="col" data-k="similarity"><button type="button" class="sortb" title="Title similarity score; 'verified' = hand-confirmed">Match</button></th>
  <th scope="col" class="num" title="Cheapest ask for YES on Polymarket">Poly Y</th>
  <th scope="col" class="num" title="Cheapest ask for NO on Polymarket">Poly N</th>
  <th scope="col" class="num" title="Effective YES ask on Kalshi">Kalshi Y</th>
  <th scope="col" class="num" title="Effective NO ask on Kalshi">Kalshi N</th>
  <th scope="col" title="Cheapest YES+NO combination across both platforms">Best combo</th>
- <th scope="col" class="num" data-k="cost" tabindex="0" role="button" title="All-in cost per $1 payout, incl. Kalshi fee + slippage">Cost/$1</th>
- <th scope="col" class="num sorted" data-k="edge" tabindex="0" role="button" aria-sort="descending" title="Profit per $1 pair if both markets resolve identically">Edge</th>
+ <th scope="col" class="num" data-k="cost"><button type="button" class="sortb" title="All-in cost per $1 payout, incl. Kalshi fee + slippage">Cost/$1</button></th>
+ <th scope="col" class="num sorted" data-k="edge" aria-sort="descending"><button type="button" class="sortb" title="Profit per $1 pair if both markets resolve identically">Edge</button></th>
  <th scope="col"><span class="vh">Links</span></th></tr></thead><tbody></tbody></table></div>
 
-<h2>Best edge over time <small>— % per $1 pair after fees · one point per minute,
- kept across restarts</small></h2>
-<div class="panel chartbox"><canvas id="chart" aria-label="Best edge per minute" role="img"></canvas></div>
+<h2 id="chart-h">Best credible edge over time <small>— the closest any well-matched,
+ liquid pair came to profit, per 10 minutes of scanning · above the dashed line is an arb</small></h2>
+<div class="panel chartbox"><canvas id="chart" role="img" aria-label="Best credible edge over time"></canvas></div>
+<p class="cap" id="chart-cap"></p>
 
 <h2>Opportunity log <small>— every edge the scanner has caught, grouped by market ·
  a market that keeps reappearing is the tell of a pair that doesn't really match</small></h2>
 <div class="panel"><div class="rows" id="hist"><p class="none">warming up…</p></div></div>
 
 </main>
-<footer>ArbBot reads public prices only; it never places orders. Set the
-<code>DISCORD_WEBHOOK_URL</code> environment variable to get a Discord ping the
-moment a new arb appears.</footer>
+<footer>ArbBot reads public prices only. It never places orders, holds no keys, and has
+no record of trades or profits. Not financial advice.</footer>
 </div>
 <script>
 /* ---------- state ---------- */
 let D=null, chart=null, chartSig='', G=null, GD=null;
 const openV=new Set();     // keys whose match comparison is open
 const copied=new Map();    // key -> ms until "copied ✓" reverts
+const copyErr=new Map();   // key -> ms until "copy blocked" reverts
 const arrived=new Map();   // key -> ms the arb appeared (drives the one entrance)
 const ended=new Map();     // key -> {r, at, lasted}: plan kept on screen after an arb closes
 const engaged=new Set();   // keys the visitor acted on: their ended plan stays until dismissed
 let prevLive=null, lost=false, forceOrder=false, watchOrder=[];
 let lastScanMs=null, lastScanClock='', warming=true;
 const GRACE=20e3;          // how long an ended ticket lingers if nobody touched it
-const SUSPECT_EDGE=0.05;   // edges this large are almost never real after fees
-const REPEAT_FLAG=5;       // prior appearances before a pair counts as a repeat flicker
+/* Thresholds come from the server with every poll (config), so the log's
+   flicker marks and the server's verdict always agree. */
+let SUSPECT_EDGE=0.05, REPEAT_FLAG=5;
 const arbBox=document.getElementById('arb');
 
 /* ---------- formatting ---------- */
@@ -528,6 +613,10 @@ function durTxt(ms){const s=Math.max(0,Math.round(ms/1000));
  if(m<60)return m+'m '+(s%60)+'s';
  const h=Math.floor(m/60);if(h<48)return h+'h '+(m%60)+'m';
  return Math.floor(h/24)+'d '+(h%24)+'h';}
+const lasts=ms=>ms<5e3?'a single scan':durTxt(ms);
+/* An edge as a yearly return on the money tied up until settlement. */
+function perYear(r,ci){if(ci==null||!(ci>864e5)||!r.cost)return '';
+ return '≈ '+(r.edge/r.cost*365*864e5/ci*100).toFixed(1)+'% a year';}
 function closesIn(r){if(!r.closes)return null;
  const ms=Date.parse(r.closes)-Date.now();return isNaN(ms)?null:ms;}
 function ageTxt(){if(lastScanMs===null)return '';
@@ -593,12 +682,9 @@ function groups(){
  GD=D;G=g;return g;}
 /* An arb is "suspect" when the evidence says it's a mismatch, not money.
    Suspect arbs are still shown, flagged; they just don't sound the alarm. */
-function suspicion(r){
- const x=groups().get(r.pair), prior=x?x.n-(x.live?1:0):0, why=[];
- if(r.mismatch)why.push(r.mismatch);   /* server: titles name different deadlines */
- if(prior>=REPEAT_FLAG)why.push(`This pair has flashed an edge ${prior} times in the logged history. Repeat flickers are the signature of two markets that don't resolve identically.`);
- if(r.edge>=SUSPECT_EDGE)why.push(`An edge of ${pctS(r.edge)} is far beyond what real arbs reach after fees${why.length?", which points the same way":". It almost always means the two markets don't resolve identically"}.`);
- return why.length?why:null;}
+/* The verdict is the server's (one classification for every page, the nav
+   pill, notifications and Discord): reasons in words, or null = credible. */
+function suspicion(r){return r.suspect&&r.suspect.length?r.suspect:null;}
 
 /* ---------- the arb slot ---------- */
 let stake=+(localStorage.getItem('stake')||10);
@@ -624,10 +710,10 @@ function ticket(r){
  if(sus)flags.push(...sus);
  const bookUsd=r.depth!=null&&r.cost!=null?r.depth*r.cost:null;
  if(bookUsd!==null&&bookUsd<25)flags.push(`Thin book: only about $${bookUsd.toFixed(0)} sits at this price on Polymarket. Edges on books this small are often stale quotes that vanish, or fill you when you're already wrong.`);
- if(liveMs>30*60e3&&r.edge>0.02)flags.push(`This edge has sat unclaimed for ${durTxt(liveMs)}. Real mispricings get taken in seconds; check the two markets actually resolve identically.`);
  const meta=[r.since?`<span data-since="${esc(r.since)}">live for ${durTxt(liveMs)}</span>`:'',
   `<span data-age>${ageTxt()}</span>`,
-  ci!==null?`<span${ci<3600e3?' class="w"':''}>settles in ${durTxt(ci)}</span>`:''
+  ci!==null?`<span${ci<3600e3?' class="w"':''}>settles in ${durTxt(ci)}</span>`:'',
+  perYear(r,ci)?`<span title="the edge as a yearly return on the money tied up until settlement">${perYear(r,ci)}</span>`:''
  ].filter(Boolean).join(' · ');
  const pay=sz.n
   ?`<b>${sz.n} pair${sz.n>1?'s':''}</b> cost <b>${usd(sz.n*r.cost)}</b> all-in → collect <b>${usd(sz.n)}</b> at resolution <span class="${sus?'w':'pos'}">+${usd(sz.n-+(sz.n*r.cost).toFixed(2))}</span>`
@@ -638,7 +724,7 @@ function ticket(r){
   +`<div class="mrow"><div class="fig ${sus?'w':'pos'}">${pctS(r.edge)}<small>${sus?'edge, only if they match':'edge after fees'}</small></div>`
   +`<div><h3 class="nm"><span class="vn">Polymarket</span>${esc(r.pair)}</h3>`
   +`<p class="nm2"><span class="vn">Kalshi</span>${esc(r.kalshi_title||'–')}</p><div class="meta">${meta}</div></div>`
-  +`<div class="act"><button type="button" class="ghost" data-act="copy">${(copied.get(k)||0)>now?'copied ✓':'copy plan'}</button></div></div>`
+  +`<div class="act"><button type="button" class="ghost" data-act="copy">${(copied.get(k)||0)>now?'copied ✓':(copyErr.get(k)||0)>now?'copy blocked: use the links':'copy plan'}</button></div></div>`
   +(sus?flagsHTML:'')
   +`<ol class="legs">${(r.legs||[]).map((l,i)=>legHTML(r,l,i,sz.n,null)).join('')}</ol>`
   +`<p class="payout">${pay}</p>`
@@ -668,12 +754,12 @@ function quietPanel(priced,nSus){
  const lead=nSus
   ?`<b>Nothing credible right now.</b> The edge${nSus>1?'s':''} above ${nSus>1?'look':'looks'} like ${nSus>1?'mismatches':'a mismatch'}, not money.`
   :`<b>No arbitrage right now.</b> That's the normal state.`;
- const ctx=recent.length?` In the last 24 hours the scanner logged ${recent.length} brief edge${recent.length>1?'s':''} across ${mk} market${mk>1?'s':''}${med!=null?`, typically gone within ${durTxt(med)}`:''}${nFlick>recent.length/2?', most of them from markets that keep flickering':''}.`:'';
+ const ctx=recent.length?` In the last 24 hours the scanner logged ${recent.length} brief edge${recent.length>1?'s':''} across ${mk} market${mk>1?'s':''}${med!=null?`, typically gone within ${lasts(med)}`:''}${nFlick>recent.length/2?', most of them from markets that keep flickering':''}.`:'';
  return `<div class="panel quiet" data-key="~quiet">`
   +`<p class="say">${lead}${ctx} When a real one appears, this panel becomes a ticket with both orders sized to your stake, and this tab's title changes. Browsers slow down background tabs, so turn on notifications for the fastest ping.</p>`
   +(last?`<p class="say last">Last one that wasn't a repeat flicker peaked at ${pctS(last.peak_edge||0)} and lasted ${durTxt(Date.parse(last.last)-Date.parse(last.first))}, ${durTxt(Date.now()-Date.parse(last.first))} ago: ${esc(sent(last.pair))}</p>`:'')
   +`<h3>Closest to the ${(me*100).toFixed(1)}% bar</h3><div class="rows flush">`
-  +(close.map(r=>mrow({key:keyOf(r),fig:pct(r.edge),sub:r.edge>0?'below the bar':'edge',nm:esc(r.pair),
+  +(close.map(r=>mrow({key:keyOf(r),fig:`<span class="nz">${pctS(r.edge)}</span>`,sub:r.edge>0?'below the bar':'edge',nm:esc(r.pair),
      meta:`${esc(r.combo||'–')} · ${((me-r.edge)*100).toFixed(2)}¢ per $1 short`,act:venueLinks(r)})).join('')
    ||'<p class="none">nothing priced yet</p>')+`</div></div>`;}
 function renderArb(){
@@ -697,13 +783,15 @@ function renderArb(){
 
 /* ---------- the other lists, same row ---------- */
 const dust=document.getElementById('dust'),q=document.getElementById('q');
+const liquid=r=>![r.poly_yes,r.poly_no,r.kalshi_yes,r.kalshi_no].some(p=>p===null||p<0.02);
+/* Search and the illiquid toggle sit above the list and filter only the list.
+   Forecasts and directional bets always skip illiquid pairs: a forecast from a
+   2-cent book means nothing. */
 function visible(r){
  if(q.value&&!r.pair.toLowerCase().includes(q.value.toLowerCase()))return false;
- if(dust.checked){const ps=[r.poly_yes,r.poly_no,r.kalshi_yes,r.kalshi_no];
-  if(ps.some(p=>p===null||p<0.02))return false;}
- return true;}
+ return !dust.checked||liquid(r);}
 function renderFc(){
- const fc=D.rows.filter(r=>r.consensus!=null&&visible(r)).sort((a,b)=>b.consensus-a.consensus).slice(0,12);
+ const fc=D.rows.filter(r=>r.consensus!=null&&liquid(r)).sort((a,b)=>b.consensus-a.consensus).slice(0,12);
  paint(document.getElementById('fc'),fc.map(r=>{
   const p=r.poly_prob,k=r.kalshi_prob,dis=p!=null&&k!=null?Math.abs(p-k):0;
   return mrow({key:keyOf(r),fig:(r.consensus*100).toFixed(0)+'%',sub:'blended',nm:esc(r.pair),
@@ -714,11 +802,12 @@ function renderFc(){
     +(k!=null?`<span class="tick tk" style="left:${(k*100).toFixed(1)}%"></span>`:'')+`</div>`});}).join('')
   ||'<p class="none">no liquid pairs to forecast yet</p>');}
 function renderEv(){
- const evs=D.rows.filter(r=>r.ev_bet&&visible(r)).sort((a,b)=>b.ev_bet.ev-a.ev_bet.ev).slice(0,8);
+ const evs=D.rows.filter(r=>r.ev_bet&&liquid(r)).sort((a,b)=>b.ev_bet.ev-a.ev_bet.ev).slice(0,8);
+ document.getElementById('ev-n').textContent=evs.length?'('+evs.length+')':'';
  paint(document.getElementById('ev'),evs.map(r=>{
   const b=r.ev_bet, url=b.platform==='Kalshi'?r.kalshi_url:r.poly_url, exp=stake/b.price*b.ev;
-  return mrow({key:keyOf(r),fig:'+'+(b.ev*100).toFixed(1)+'¢',figCls:'pos',sub:'EV / contract',nm:esc(r.pair),
-   meta:`Buy <b>${esc(b.side)}</b> on ${esc(b.platform)} at $${b.price.toFixed(3)} · fair $${b.fair.toFixed(3)} · wins ${(b.fair*100).toFixed(0)}% if fair is right · <span class="pos">+${usd(exp)}</span> expected on $${stake}`,
+  return mrow({key:keyOf(r),fig:'+'+(b.ev*100).toFixed(1)+'¢',sub:'expected per contract',nm:esc(r.pair),
+   meta:`Directional bet: buy <b>${esc(b.side)}</b> on ${esc(b.platform)} at $${b.price.toFixed(3)} · fair $${b.fair.toFixed(3)} · wins ${(b.fair*100).toFixed(0)}% of the time if fair is right · <b>+${usd(exp)}</b> expected on $${stake}, loses the full $${stake} when wrong`,
    act:`<a href="${href(url)}" target="_blank" rel="noopener">open ${esc(b.platform)} ↗</a>`});}).join('')
   ||`<p class="none">None clearing the bar right now (EV ≥ ${(D.config.ev_min*100).toFixed(0)}¢ per contract after fees, win probability ≥ ${(D.config.ev_min_prob*100).toFixed(0)}%). Even a ${(D.config.ev_min_prob*100).toFixed(0)}% bet loses ${(100-D.config.ev_min_prob*100).toFixed(0)}% of the time.</p>`);}
 function renderLog(){
@@ -726,11 +815,15 @@ function renderLog(){
  const gl=[...g.values()].sort((a,b)=>(b.live-a.live)||b.last.localeCompare(a.last)).slice(0,15);
  paint(document.getElementById('hist'),gl.length
   ?`<p class="cap">${hist.length} episodes across ${g.size} market${g.size>1?'s':''} in the retained history (newest first; the full record is in the CSV export).</p>`
-   +gl.map(x=>mrow({key:x.pair,fig:pct(x.peak),sub:'peak edge',nm:esc(x.pair),
-    meta:[x.n>1?`seen <b>${x.n} times</b>`:'seen once',x.med!=null?`typically lasts ${durTxt(x.med)}`:'',
+   +gl.map(x=>{const lg=x.durs.length?x.durs[x.durs.length-1]:0,
+     ling=lg>30*60e3&&(x.peak||0)>0.02, fl=x.n>=REPEAT_FLAG||(x.peak||0)>=SUSPECT_EDGE||ling;
+    return mrow({key:x.pair,fig:x.peak==null?pct(null):fl?`<span class="w">${pctS(x.peak)}</span>`:pct(x.peak),
+    sub:fl?'peak, likely mismatch':'peak edge',nm:esc(x.pair),
+    meta:[x.n>1?`seen <b>${x.n} times</b>`:'seen once',x.med!=null?(x.med<5e3?'usually gone within a single scan':`typically lasts ${durTxt(x.med)}`):'',
      `last ${durTxt(Date.now()-Date.parse(x.last))} ago`,
-     x.n>=REPEAT_FLAG?'<span class="w">repeat flicker: usually two markets that resolve differently</span>':''].filter(Boolean).join(' · '),
-    act:x.live?'<span class="pos">● live</span>':'<span class="muted">ended</span>'})).join('')
+     x.n>=REPEAT_FLAG?'<span class="w">repeat flicker: usually two markets that resolve differently</span>'
+      :ling?`<span class="w">once sat for ${durTxt(lg)}: real arbs are gone in seconds</span>`:''].filter(Boolean).join(' · '),
+    act:x.live?(fl?'<span class="w">● showing</span>':'<span class="pos">● live</span>'):'<span class="muted">ended</span>'});}).join('')
   :'<p class="none">No opportunities logged yet. They\\'ll appear here grouped by market, with how often each one recurs.</p>');}
 
 /* sortable columns */
@@ -742,8 +835,7 @@ document.querySelectorAll('#watch th[data-k]').forEach(th=>{
   th.classList.add('sorted');if(sortAsc)th.classList.add('asc');
   th.setAttribute('aria-sort',sortAsc?'ascending':'descending');
   forceOrder=true;render();};
- th.onclick=apply;
- th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();apply();}};});
+ th.querySelector('button').onclick=apply;});
 function sortRows(rows){const nil=sortAsc?Infinity:-Infinity;
  return rows.slice().sort((a,b)=>{
   if(sortKey==='pair')return sortAsc?a.pair.localeCompare(b.pair):b.pair.localeCompare(a.pair);
@@ -780,6 +872,7 @@ function notify(r){
   +' · unverified match, check both rulebooks'});}
 function ingest(d){
  D=d;const now=Date.now(), live=new Map((d.opportunities||[]).map(r=>[keyOf(r),r])), msgs=[];
+ if(d.config){SUSPECT_EDGE=d.config.suspect_edge??SUSPECT_EDGE;REPEAT_FLAG=d.config.repeat_flag??REPEAT_FLAG;}
  if(prevLive){
   for(const [k,r] of live)if(!prevLive.has(k)){arrived.set(k,now);ended.delete(k);
    if(!suspicion(r)){msgs.push(`New arbitrage, ${pctS(r.edge)} after fees: ${sent(r.pair)}`);notify(r);}}
@@ -793,6 +886,7 @@ function ingest(d){
   if(!held&&now-e.at>GRACE)ended.delete(k);}
  for(const [k,t] of arrived)if(now-t>60e3)arrived.delete(k);
  for(const [k,t] of copied)if(now>t)copied.delete(k);
+ for(const [k,t] of copyErr)if(now>t)copyErr.delete(k);
  const keys=new Set(d.rows.map(keyOf));
  for(const k of openV)if(!keys.has(k))openV.delete(k);
  if(msgs.length)say(msgs.join(' '));}
@@ -809,7 +903,8 @@ document.addEventListener('click',e=>{
  if(act==='copy'){const r=(D.opportunities||[]).find(x=>keyOf(x)===k);if(!r)return;
   engaged.add(k);
   navigator.clipboard.writeText(planText(r)).then(()=>{
-   copied.set(k,Date.now()+1600);render();setTimeout(render,1700);},()=>{});}});
+   copied.set(k,Date.now()+1600);render();setTimeout(render,1700);},
+   ()=>{copyErr.set(k,Date.now()+2600);render();setTimeout(render,2700);});}});
 function planText(r){const {n}=sizing(r);
  return [r.pair,...(r.legs||[]).map((l,i)=>`${i+1}. Buy ${n} ${l.side} on ${l.platform} at $${(+l.price).toFixed(3)}: ${l.url}`),
   `Cost $${f(r.cost)}/$1 after fees · edge ${pctS(r.edge)} · collect ${usd(n)} at resolution`,
@@ -826,7 +921,7 @@ function tick(){
   :st==='suspect'?`<b class="w">${n} likely mismatch${n>1?'es':''}</b> · `:'scanning · ';
  txt.innerHTML=lost?`connection lost, retrying · last update <b>${s}s ago</b>`
   :stale?`stale · last update <b>${s}s ago</b> (${lastScanClock} UTC)`
-  :`${lead}updated <b>${s<2?'just now':s+'s ago'}</b> · ${lastScanClock} UTC`;
+  :`${lead}<span class="uw">updated </span><b>${s<2?'just now':s+'s ago'}</b><span class="clk"> · ${lastScanClock} UTC</span>`;
  document.querySelectorAll('[data-since]').forEach(el=>{
   el.textContent='live for '+durTxt(Date.now()-Date.parse(el.dataset.since))});
  const age=ageTxt();document.querySelectorAll('[data-age]').forEach(el=>{el.textContent=age});}
@@ -841,7 +936,8 @@ else{if(Notification.permission==='granted')nb.textContent='notifications on';
 /* stake selector */
 const seg=document.getElementById('seg'),stakeIn=document.getElementById('stakeIn');
 function paintStake(){
- seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.s===stake));
+ seg.querySelectorAll('button').forEach(b=>{const on=+b.dataset.s===stake;
+  b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
  if(![10,25,100].includes(stake))stakeIn.value=stake;}
 seg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
  stake=+b.dataset.s;stakeIn.value='';localStorage.setItem('stake',stake);paintStake();render();});
@@ -849,31 +945,61 @@ stakeIn.oninput=()=>{const v=Math.max(1,Math.floor(+stakeIn.value||0));
  if(v>=1){stake=v;localStorage.setItem('stake',stake);paintStake();render();}};
 paintStake();
 dust.checked=(localStorage.getItem('dust')??'1')==='1';
+const evbox=document.getElementById('evbox');
+evbox.open=localStorage.getItem('evOpen')==='1';
+evbox.ontoggle=()=>localStorage.setItem('evOpen',evbox.open?'1':'0');
 dust.onchange=()=>{localStorage.setItem('dust',dust.checked?'1':'0');render()};
 q.oninput=()=>render();
 
-/* chart: redrawn only when the per-minute series actually changes */
+/* chart: best CREDIBLE edge per 10 minutes, from the server's sample book.
+   Only scanning time is drawn: the line breaks at every gap rather than
+   bridging it, and each run is labelled with its date. */
+let SER=null;
+async function loadSeries(){
+ try{const r=await fetch('/api/series',{cache:'no-store'});if(r.ok){SER=await r.json();drawChart();}}
+ catch(e){}}
+const dayLbl=ms=>new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+const timeLbl=ms=>dayLbl(ms)+', '+new Date(ms).toISOString().slice(11,16)+' UTC';
 function drawChart(){
- if(!window.Chart||!D)return;
- const s=D.edge_series||[], z=s[s.length-1], sig=s.length+'|'+(z?z.t+'|'+z.edge:'');
- if(sig===chartSig)return;chartSig=sig;
- const pts=s.map(p=>({x:p.t,y:p.edge}));
- if(chart){chart.data.datasets[0].data=pts;chart.update('none');return}
- chart=new Chart(document.getElementById('chart'),{type:'line',
-  data:{datasets:[{label:'best edge',data:pts,borderColor:'#4f97ee',borderWidth:2,
-   pointRadius:0,pointHitRadius:8,backgroundColor:'rgba(79,151,238,.10)',
-   fill:true,tension:.35,spanGaps:true}]},
-  options:{maintainAspectRatio:false,animation:false,
-   parsing:{xAxisKey:'x',yAxisKey:'y'},interaction:{mode:'index',intersect:false},
-   scales:{x:{ticks:{color:'#8496b3',maxTicksLimit:10,font:{size:10}},grid:{display:false},
-    border:{color:'rgba(255,255,255,.14)'}},
-    y:{ticks:{color:'#8496b3',font:{size:10},callback:v=>v+'%'},
+ if(!window.Chart||!SER)return;
+ const me=+(SER.min_edge*100).toFixed(2), pts=[], when=[], marks=[];
+ let prev=null, i=0, above=0, hi=null, runs=0;
+ for(const p of SER.points){const t=Date.parse(p.t+'0:00Z'), y=+(p.edge*100).toFixed(2);
+  const gap=prev===null||t-prev>30*60e3;
+  if(gap){if(prev!==null){pts.push({x:i-.5,y:null});}runs++;marks.push(i);}
+  else if(dayLbl(t)!==dayLbl(prev))marks.push(i);
+  pts.push({x:i,y});when[i]=t;if(y>=me)above++;if(hi===null||y>hi)hi=y;prev=t;i++;}
+ const cap=document.getElementById('chart-cap'), cv=document.getElementById('chart');
+ if(!i){cap.textContent='No samples from well-matched, liquid pairs yet. The line appears after the first few minutes of scanning.';return}
+ const minGap=Math.max(1,Math.round(i/8)), ticks=[];let lastL='',lastI=-1e9;
+ for(const m of marks){const l=dayLbl(when[m]);
+  if(l===lastL||m-lastI<minGap)continue;ticks.push(m);lastL=l;lastI=m;}
+ cap.textContent=`${runs} scanning run${runs>1?'s':''} shown; breaks in the line are times the scanner was off. `
+  +`Leaves out ${SER.excluded} pair${SER.excluded===1?'':'s'} the log marks as repeat flickers, lingering edges or mismatched deadlines, any edge of ${(SER.suspect_edge*100).toFixed(0)}% or more, and books under 2¢.`;
+ cv.setAttribute('aria-label',`Best credible edge per 10 minutes of scanning: ${above} of ${i} windows cleared the ${me}% bar; the highest was ${hi>=0?'+':''}${hi}%.`);
+ const line={data:[{x:-.5,y:me},{x:i-.5,y:me}],borderColor:'rgba(61,220,151,.75)',borderDash:[5,4],
+  borderWidth:1.25,pointRadius:0,pointHitRadius:0,fill:false};
+ if(chart){chart.data.datasets[0].data=pts;chart.data.datasets[1]=line;
+  chart.options.scales.x.max=i-.5;chart.$ticks=ticks;chart.$when=when;chart.update('none');return}
+ chart=new Chart(cv,{type:'line',
+  data:{datasets:[{label:'best credible edge',data:pts,borderColor:'#5b9cf0',borderWidth:1.75,
+   pointRadius:0,pointHitRadius:8,fill:false,tension:.25,spanGaps:false},line]},
+  options:{maintainAspectRatio:false,animation:false,parsing:false,
+   interaction:{mode:'nearest',axis:'x',intersect:false},
+   scales:{x:{type:'linear',min:-.5,max:i-.5,grid:{display:false},border:{color:'rgba(255,255,255,.14)'},
+     afterBuildTicks:a=>{a.ticks=(a.chart.$ticks||[]).map(v=>({value:v}))},
+     ticks:{color:'#8496b3',font:{size:11},autoSkip:false,maxRotation:0,
+      callback:v=>{const t=(chart&&chart.$when||when)[v];return t?dayLbl(t):''}}},
+    y:{ticks:{color:'#8496b3',font:{size:11},callback:v=>v+'%'},
      grid:{color:'rgba(255,255,255,.05)'},border:{display:false}}},
    plugins:{legend:{display:false},
     tooltip:{backgroundColor:'#0d1526',borderColor:'rgba(255,255,255,.16)',borderWidth:1,
      titleColor:'#a9b7d0',bodyColor:'#eef3fb',padding:10,displayColors:false,
-     callbacks:{label:c=>'best edge '+c.parsed.y+'%'}}}}});}
-window.addEventListener('load',drawChart);
+     filter:c=>c.datasetIndex===0&&c.parsed.y!=null,
+     callbacks:{title:c=>{const t=(chart.$when||[])[Math.round(c[0].parsed.x)];return t?timeLbl(t):''},
+      label:c=>'best credible edge '+(c.parsed.y>=0?'+':'')+c.parsed.y+'%'}}}}});
+ chart.$ticks=ticks;chart.$when=when;chart.update('none');}
+window.addEventListener('load',()=>{loadSeries();setInterval(loadSeries,60e3);});
 
 async function refresh(){
  let d;
@@ -885,7 +1011,7 @@ async function refresh(){
  document.getElementById('dot').className=d.status==='ok'?'dot':'dot err';
  if(d.last_scan){lastScanMs=Date.parse(d.last_scan);
   lastScanClock=d.last_scan.replace('T',' ').slice(11,19);warming=false}
- ingest(d);render();drawChart();}
+ ingest(d);render();}
 refresh();setInterval(refresh,5000);
 </script></body></html>"""
 
@@ -893,14 +1019,13 @@ MODELS = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Models — ArbBot</title>
 """ + STYLE + """<style>
- .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:16px}
+ .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(430px,100%),1fr));gap:16px}
  .mcard{padding:24px;display:flex;flex-direction:column;gap:12px}
  .mcard h3{margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em}
- .mcard .src{font-size:11.5px;color:var(--ink3)}
+ .mcard .src{font-size:12px;color:var(--ink3);line-height:1.5}
  .mcard .src a{color:var(--ink3);text-decoration:underline}
  .selRow{display:flex;gap:10px;align-items:center}
- .selRow label{font-size:10.5px;font-weight:700;color:var(--ink3);text-transform:uppercase;
-  letter-spacing:.1em;width:44px;flex:none}
+ .selRow label{font-size:12px;font-weight:650;color:var(--ink3);width:48px;flex:none}
  select.sel{flex:1;background:rgba(13,21,38,.8);border:1px solid var(--brd);border-radius:10px;
   padding:9px 12px;color:var(--ink);font-family:inherit;font-size:13px;outline:none;min-width:0}
  select.sel:focus{border-color:var(--accent)}
@@ -910,38 +1035,40 @@ MODELS = """<!doctype html><html><head><meta charset="utf-8">
   overflow:hidden;text-overflow:ellipsis}
  .rRow .pbar{flex:1;position:relative;height:10px;border-radius:99px;
   background:rgba(255,255,255,.06);border:1px solid var(--brd-soft)}
- .rRow .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#2f6fd4,#79b8ff);
-  box-shadow:0 0 14px rgba(121,184,255,.3);transition:width .5s ease}
- .rRow.win .fill{background:linear-gradient(90deg,#1d9d6b,#3ddc97);
-  box-shadow:0 0 14px rgba(61,220,151,.35)}
+ .rRow .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#2a5bbb,#5b9cf0)}
+ /* The favourite is brighter, not green: green means profit elsewhere. */
+ .rRow.win .fill{background:linear-gradient(90deg,#4f97ee,#a9d0ff)}
+ .rRow.win .nm,.rRow.win .pc{color:var(--ink)}
  .rRow .pc{width:52px;text-align:right;font-weight:750;font-size:14px;
   font-variant-numeric:tabular-nums}
- .meth{font-size:11.5px;color:var(--ink3);line-height:1.55;border-top:1px solid var(--brd-soft);
+ .meth{font-size:12.5px;color:var(--ink3);line-height:1.55;border-top:1px solid var(--brd-soft);
   padding-top:10px}
  .mcard.dim{opacity:.65}
  .err{font-size:12.5px;color:var(--warn)}
  /* metric breakdown */
  .brk{border-top:1px solid var(--brd-soft);padding-top:8px;display:flex;
   flex-direction:column;gap:5px}
- .brk .cap{font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;
-  letter-spacing:.12em;padding-bottom:2px}
- .mrow{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--ink2)}
- .mrow .mn{width:132px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .mrow .mv{flex:1;min-width:0;text-align:right;color:var(--ink3);
+ .brk .cap{font-size:12px;font-weight:650;color:var(--ink3);padding-bottom:2px}
+ /* metric breakdown rows (.mxr: not the shared .mrow) */
+ .mxr{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink2)}
+ .mxr .mn{width:132px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mxr .mv{flex:1;min-width:0;text-align:right;color:var(--ink3);
   font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .mrow .mbar{width:52px;height:5px;border-radius:99px;background:rgba(255,255,255,.07);
+ .mxr .mbar{width:52px;height:5px;border-radius:99px;background:rgba(255,255,255,.07);
   overflow:hidden;flex:none}
- .mrow .mbar i{display:block;height:100%;background:linear-gradient(90deg,#2f6fd4,#79b8ff)}
- .mrow .mp{width:34px;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;flex:none}
- .mrow .mw{width:32px;text-align:right;color:var(--ink3);font-size:10px;flex:none}
-</style></head><body>
+ .mxr .mbar i{display:block;height:100%;background:linear-gradient(90deg,#2a5bbb,#5b9cf0)}
+ .mxr .mp{width:34px;text-align:right;font-weight:650;font-variant-numeric:tabular-nums;flex:none}
+ .mxr .mw{width:34px;text-align:right;color:var(--ink3);font-size:11px;flex:none}
+ @media(max-width:700px){.mcard{padding:20px 16px}.mxr .mn{width:104px}}
+</style></head><body data-state="warming">
+<a class="skip" href="#main">Skip to content</a>
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
 <nav><a class="brand" href="/">arb<em>bot</em><small>poly ⇄ kalshi</small></a>
- <div class="links"><a href="/">Home</a><a href="/dashboard">Dashboard</a>
-  <a href="/models" class="on" aria-current="page">Models</a></div>
+ <div class="links"><a href="/">Home</a><a href="/dashboard">Dashboard</a><a href="/models" class="on" aria-current="page">Models</a></div>
+ <div class="updated" id="updated"><span class="dot" id="dot"></span><span id="upd-text">connecting…</span></div>
 </nav>
-<main>
+<main id="main">
 <h1>Predictive models</h1>
 <p class="sub">Published methods, live public inputs, every metric shown.</p>
 <div class="caution">These are <b>documented baseline models with live public inputs</b>:
@@ -951,46 +1078,47 @@ starting point, not an edge. Not betting advice.</div>
 <h2 class="lead">Head-to-head predictors <small>— pick two teams, get win probabilities</small></h2>
 <div class="mgrid">
  <div class="panel mcard" id="c-soccer">
-  <h3>⚽ Club Soccer</h3>
+  <h3>Club soccer</h3>
   <div class="src">live Elo ratings from <a href="http://clubelo.com" target="_blank">clubelo.com</a>
    · top 120 clubs worldwide</div>
-  <div class="selRow"><label>home</label><select class="sel" id="soccer-h"></select></div>
-  <div class="selRow"><label>away</label><select class="sel" id="soccer-a"></select></div>
-  <div class="res" id="soccer-res"><span class="muted">loading ratings…</span></div>
+  <div class="selRow"><label for="soccer-h">Home</label><select class="sel" id="soccer-h"></select></div>
+  <div class="selRow"><label for="soccer-a">Away</label><select class="sel" id="soccer-a"></select></div>
+  <div class="res" id="soccer-res" aria-live="polite"><span class="muted">loading ratings…</span></div>
   <div class="meth" id="soccer-meth">Elo win expectancy with +65 home advantage,
    blended with momentum, 1-year trajectory, peak form and division level;
    draw share from World Football Elo's empirical curve.</div>
  </div>
  <div class="panel mcard" id="c-mlb">
-  <h3>⚾ Baseball (MLB)</h3>
-  <div class="src">live standings from the official MLB StatsAPI</div>
-  <div class="selRow"><label>home</label><select class="sel" id="mlb-h"></select></div>
-  <div class="selRow"><label>away</label><select class="sel" id="mlb-a"></select></div>
-  <div class="res" id="mlb-res"><span class="muted">loading standings…</span></div>
+  <h3>Baseball · MLB</h3>
+  <div class="src">standings from the official MLB StatsAPI · <span id="mlb-season">checking season…</span></div>
+  <div class="selRow"><label for="mlb-h">Home</label><select class="sel" id="mlb-h"></select></div>
+  <div class="selRow"><label for="mlb-a">Away</label><select class="sel" id="mlb-a"></select></div>
+  <div class="res" id="mlb-res" aria-live="polite"><span class="muted">loading standings…</span></div>
   <div class="meth" id="mlb-meth">Bill James log5 head-to-head on current win%,
    home edge from the long-run 54% home win rate.</div>
  </div>
  <div class="panel mcard" id="c-nba">
-  <h3>🏀 Basketball (NBA)</h3>
-  <div class="src">standings from ESPN's public API (off-season: last season's records)</div>
-  <div class="selRow"><label>home</label><select class="sel" id="nba-h"></select></div>
-  <div class="selRow"><label>away</label><select class="sel" id="nba-a"></select></div>
-  <div class="res" id="nba-res"><span class="muted">loading standings…</span></div>
+  <h3>Basketball · NBA</h3>
+  <div class="src">standings from ESPN's public API · <span id="nba-season">checking season…</span></div>
+  <div class="selRow"><label for="nba-h">Home</label><select class="sel" id="nba-h"></select></div>
+  <div class="selRow"><label for="nba-a">Away</label><select class="sel" id="nba-a"></select></div>
+  <div class="res" id="nba-res" aria-live="polite"><span class="muted">loading standings…</span></div>
   <div class="meth" id="nba-meth">log5 on win%, home edge from the long-run
    ~57.5% home win rate.</div>
  </div>
  <div class="panel mcard">
-  <h3>🗳 Politics &amp; everything else</h3>
+  <h3>Politics &amp; everything else</h3>
   <div class="src">live from Polymarket + Kalshi order books</div>
   <div class="res" style="min-height:0"><p style="margin:6px 0;font-size:13.5px;color:var(--ink2);line-height:1.6">
    For elections and world events, the best available model <i>is</i> the market:
-   the Forecasts section blends both venues' implied probabilities into one
-   consensus per event — sharper than any single pundit or poll model.</p></div>
-  <a class="cta sub" style="align-self:flex-start" href="/dashboard">Open Forecasts →</a>
+   the dashboard's Forecasts section blends both venues' implied probabilities into
+   one consensus per event. When the two venues disagree by a lot, the pair may not be
+   the same event, and the forecast says so.</p></div>
+  <a class="cta sub" style="align-self:flex-start" href="/dashboard#forecasts-h">Open Forecasts →</a>
   <div class="meth">Mid-of-book implied probability per venue, liquidity-blind blend.</div>
  </div>
  <div class="panel mcard dim">
-  <h3>⛳ Golf</h3>
+  <h3>Golf</h3>
   <div class="src">needs licensed data</div>
   <div class="res" style="min-height:0"><p style="margin:6px 0;font-size:13px;color:var(--ink2);line-height:1.6">
    Golf field modeling needs OWGR/strokes-gained data, which has no free
@@ -1005,8 +1133,8 @@ long-run constants. The arb data book this site collects is the raw material for
 properly validated custom model later — once markets it tracked resolve, forecasts
 can be scored against reality.</footer>
 </div>
-<script>
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+<script>""" + COMMON_JS + """
+const SRC={soccer:'ClubElo',mlb:'MLB StatsAPI',nba:'ESPN'};
 function bars(el,labels,probs,metrics){
  const win=probs.indexOf(Math.max(...probs));
  let html=labels.map((l,i)=>`<div class="rRow${i===win?' win':''}">
@@ -1014,8 +1142,8 @@ function bars(el,labels,probs,metrics){
   <div class="pbar"><div class="fill" style="width:${(probs[i]*100).toFixed(1)}%"></div></div>
   <span class="pc">${(probs[i]*100).toFixed(0)}%</span></div>`).join('');
  if(metrics&&metrics.length){
-  html+=`<div class="brk"><div class="cap">metric breakdown — home win share · weight</div>`+
-   metrics.map(m=>`<div class="mrow"><span class="mn" title="${esc(m.name)}">${esc(m.name)}</span>
+  html+=`<div class="brk"><div class="cap">Metric breakdown: home win share · weight</div>`+
+   metrics.map(m=>`<div class="mxr"><span class="mn" title="${esc(m.name)}">${esc(m.name)}</span>
     <span class="mv" title="${esc(m.home)} vs ${esc(m.away)}">${esc(m.home)} · ${esc(m.away)}</span>
     <div class="mbar"><i style="width:${(m.p*100).toFixed(0)}%"></i></div>
     <span class="mp">${(m.p*100).toFixed(0)}%</span>
@@ -1034,7 +1162,7 @@ async function predict(sport){
   if(d.error){res.innerHTML=`<span class="err">${esc(d.error)}</span>`;return}
   bars(res,d.labels,d.probs,d.metrics);
   document.getElementById(sport+'-meth').textContent=d.method;
- }catch(e){res.innerHTML='<span class="err">prediction failed — try again</span>'}
+ }catch(e){res.innerHTML=`<span class="err">${SRC[sport]} didn't answer in time. Pick the teams again to retry.</span>`}
 }
 function fill(sport,teams,d1,d2){
  for(const suf of ['h','a']){
@@ -1046,15 +1174,21 @@ function fill(sport,teams,d1,d2){
  document.getElementById(sport+'-a').value=teams[d2].name;
  predict(sport);
 }
-(async()=>{
- let d;try{d=await(await fetch('/api/models')).json()}catch(e){
-  for(const s of ['soccer','mlb','nba'])
-   document.getElementById(s+'-res').innerHTML='<span class="err">could not load data sources</span>';
-  return}
- for(const s of ['soccer','mlb','nba']){
-  if(d[s]&&d[s].teams.length>1)fill(s,d[s].teams,0,1);
-  else document.getElementById(s+'-res').innerHTML=
-   `<span class="err">source unavailable${d[s]&&d[s].error?': '+esc(d[s].error):''}</span>`;
- }
-})();
+/* One request per card, each with its own timeout and retries, so a slow
+   source never holds the other cards hostage. */
+async function load(sport,tries=0){
+ const res=document.getElementById(sport+'-res'),ctl=new AbortController(),
+  t=setTimeout(()=>ctl.abort(),30e3);
+ let d=null;
+ try{const r=await fetch('/api/models?sport='+sport,{signal:ctl.signal});d=(await r.json())[sport];}
+ catch(e){}finally{clearTimeout(t)}
+ if(d&&d.teams&&d.teams.length>1){
+  const sn=document.getElementById(sport+'-season');if(sn)sn.textContent=d.season||'';
+  fill(sport,d.teams,0,1);return}
+ const msg=d&&d.error?d.error:`${SRC[sport]} is slow to respond.`;
+ if(tries<3){res.innerHTML=`<span class="err">${esc(msg)} Retrying in 20 seconds…</span>`;
+  setTimeout(()=>load(sport,tries+1),20e3);}
+ else res.innerHTML=`<span class="err">${esc(msg)} Reload the page to try again later.</span>`;}
+for(const s of ['soccer','mlb','nba'])load(s);
+startPill(15000);
 </script></body></html>"""
